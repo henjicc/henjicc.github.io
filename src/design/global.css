@@ -1,18 +1,16 @@
-/* Tailwind 入口：把雾林令牌映射成工具类，外加少量组件共用的样式和动效。数值只来自 tokens.css。 */
+/* Tailwind 入口：把静林夜雾令牌映射成工具类，外加少量组件共用的样式和动效。数值只来自 tokens.css。 */
 @import "tailwindcss" source("../");
 @import "./tokens.css";
 /*
  * MiSans 自托管（npm 包 misans：按小米官方切片范围拆成带 unicode-range 的 woff2，浏览器只下载页面上出现的字所在的分片）。
- * 只引设计用到的字重：400 正文、500 ui、600 Demibold、700 Bold；800（hero、display）没有对应文件，
- * 按 CSS 字重匹配规则落到 900 Heavy。字体许可要求注明使用了 MiSans，页脚已写。
+ * 只引设计用到的字重：400 正文、500 ui、600 Demibold、700 Bold。
  */
 @import "misans/lib/Normal/MiSans-Regular.min.css";
 @import "misans/lib/Normal/MiSans-Medium.min.css";
 @import "misans/lib/Normal/MiSans-Demibold.min.css";
 @import "misans/lib/Normal/MiSans-Bold.min.css";
-@import "misans/lib/Normal/MiSans-Heavy.min.css";
 
-/* 去掉 Tailwind 自带、雾林里没有的刻度，业务代码只能用雾林的颜色、字号和阴影。 */
+/* 去掉 Tailwind 自带、设计令牌里没有的刻度，业务代码只能用统一的颜色、字号和阴影。 */
 @theme {
   --color-*: initial;
   --text-*: initial;
@@ -54,8 +52,9 @@
   --color-ember-soft: var(--ember-soft);
   --color-on-scene: var(--on-scene);
   --color-on-scene-muted: var(--on-scene-muted);
+  --color-on-scene-faint: var(--on-scene-faint);
 
-  /* shadcn 组件用的语义名，全部指向雾林令牌（变量定义在下面的 :root） */
+  /* shadcn 组件用的语义名，全部指向静林夜雾令牌（变量定义在下面的 :root） */
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -123,7 +122,7 @@
   --shadow-glow: var(--shadow-glow);
   --shadow-inner-light: var(--inner-light);
 
-  --animate-mist-in: mist-in var(--dur-gentle) var(--ease-out) both;
+  --animate-mist-in: mist-in var(--dur-scene) var(--ease-out) both;
 }
 
 :root {
@@ -151,6 +150,7 @@
 @layer base {
   html {
     background: var(--ground);
+    scroll-behavior: smooth;
     -webkit-text-size-adjust: 100%;
   }
   /* 细的圆角滚动条：Windows 上控制栏、文本框、命令面板和抽屉里都会露出来。scrollbar-width 不继承，所以每个元素都写；
@@ -207,7 +207,7 @@
   dd {
     text-wrap: pretty;
   }
-  /* 设计系统规定 Lucide 描边 1.75 */
+  /* Lucide 描边统一 1.75 */
   .lucide {
     flex: none;
     stroke-width: 1.75;
@@ -218,22 +218,10 @@
   }
 }
 
-/* dawn: 变体：当前显示的是晨雾（手动选的，或跟随系统的浅色）。只给不能用令牌表达的少数地方用，如主题按钮的图标。 */
-@custom-variant dawn {
-  :root[data-theme="dawn"] & {
-    @slot;
-  }
-  @media (prefers-color-scheme: light) {
-    :root:not([data-theme="night"]) & {
-      @slot;
-    }
-  }
-}
-
-/* 内容最宽 1200px；桌面左右留白 space-12，手机 space-4 */
+/* 内容最宽 1140px；桌面左右留白 space-12，手机 space-4 */
 @utility wrap {
   width: 100%;
-  max-width: calc(1200px + 2 * var(--space-12));
+  max-width: calc(1140px + 2 * var(--space-12));
   margin-inline: auto;
   padding-inline: max(var(--space-4), env(safe-area-inset-left, 0px));
   @media (width >= 48rem) {
@@ -241,10 +229,7 @@
   }
 }
 
-/* 首屏照片上缓慢漂移的两层雾，周期 dur-ambient；减少动效时停下（全局规则把动画缩成 1ms）。
-   雾层比场景大，超出的部分在 .fog 自己这里裁掉，不在场景上写 overflow: hidden：
-   场景里有毛玻璃（backdrop-filter，如首页的最新一期）时，Chrome 要把场景的裁剪区域单独渲染成一个面，
-   场景高度带小数时这个面的底边混进一行半透明，晨雾里是一条深色细线（首屏动画期间、页面缩放时都看得到）。 */
+/* 首屏照片上缓慢漂移的两层雾，周期 dur-ambient；减少动效时停下。 */
 @utility fog {
   position: absolute;
   inset: 0;
@@ -255,15 +240,16 @@
   &::after {
     content: "";
     position: absolute;
-    inset: -20% -30%;
+    inset: -18% -28%;
     background:
-      radial-gradient(26% 20% at 28% 60%, rgb(240 246 243 / 0.16), transparent 70%),
-      radial-gradient(24% 16% at 74% 38%, rgb(240 246 243 / 0.12), transparent 70%);
+      radial-gradient(28% 22% at 24% 58%, rgb(236 246 241 / 0.16), transparent 72%),
+      radial-gradient(26% 18% at 74% 38%, rgb(236 246 241 / 0.12), transparent 72%);
     animation: fog-drift var(--dur-ambient) var(--ease-linear) infinite alternate;
   }
   &::after {
     animation-direction: alternate-reverse;
-    animation-duration: 66s;
+    animation-duration: 58s;
+    opacity: 0.72;
   }
 }
 
@@ -300,25 +286,76 @@
   -webkit-backdrop-filter: blur(var(--blur-mist)) saturate(1.2);
 }
 
-/* 场景：照片 + 竖向遮罩，遮罩在底部 4% 内完全变成 ground，避免照片边缘露出细缝。照片地址由 --scene-img 传入。 */
+/* 场景：照片 + 竖向渐变遮罩，让山林轮廓透出来，底部自然沉入 ground。照片地址由 --scene-img 传入。 */
 @utility scene {
   position: relative;
   isolation: isolate;
   color: var(--on-scene);
-  /* 照片比遮罩短 1px：场景高度带小数时，照片底边的抗锯齿像素会从遮罩下面透出一条细缝 */
   &::before {
     content: "";
     position: absolute;
     inset: 0 0 1px;
     z-index: -2;
-    background: var(--scene-img, none) center 30% / cover no-repeat;
+    background: var(--scene-img, none) center 28% / cover no-repeat;
   }
   &::after {
     content: "";
     position: absolute;
     inset: 0;
     z-index: -1;
-    background: linear-gradient(180deg, var(--scene-veil-top) 0%, var(--scene-veil-mid) 46%, var(--scene-veil-end) 96%);
+    background: linear-gradient(
+      180deg,
+      var(--scene-veil-top) 0%,
+      var(--scene-veil-mid) 46%,
+      var(--scene-veil-low) 84%,
+      var(--scene-veil-end) 100%
+    );
+  }
+}
+
+/* 极细微暗房胶片质感点阵，铺在情绪网格微场景底层 */
+@utility stage-dots {
+  background-image: radial-gradient(rgb(160 185 174 / 0.14) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
+/* 情绪工具卡：鼠标跟随微光 + 细腻浮升 */
+@utility mood-card {
+  --mx: 50%;
+  --my: 38%;
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow: var(--inner-light);
+  transition:
+    transform var(--dur-base) var(--ease-out),
+    border-color var(--dur-base) var(--ease-out),
+    background-color var(--dur-base) var(--ease-out),
+    box-shadow var(--dur-base) var(--ease-out);
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+    background: radial-gradient(280px circle at var(--mx) var(--my), rgb(6 182 255 / 0.11), transparent 68%);
+    opacity: 0;
+    transition: opacity var(--dur-gentle) var(--ease-out);
+  }
+  &:hover {
+    transform: translateY(-4px);
+    border-color: var(--line-strong);
+    background: var(--surface-raised);
+    box-shadow: var(--shadow-lift), var(--inner-light);
+  }
+  &:hover::before {
+    opacity: 1;
+  }
+  &:active {
+    transform: translateY(-1px) scale(0.988);
+    transition-duration: var(--dur-instant);
   }
 }
 
@@ -379,24 +416,21 @@
   content: none;
 }
 
-/* 雾散入场 / 雾隐退场 */
+/* 静林入场 / 退场 / 呼吸向下引导 */
 @keyframes mist-in {
   from {
     opacity: 0;
-    transform: translateY(12px);
-    filter: blur(var(--blur-enter));
+    transform: translateY(14px);
   }
   to {
     opacity: 1;
     transform: none;
-    filter: blur(0);
   }
 }
 @keyframes mist-out {
   to {
     opacity: 0;
     transform: translateY(-6px);
-    filter: blur(4px);
   }
 }
 @keyframes fade-in {
@@ -413,10 +447,8 @@
   from {
     opacity: 0;
     transform: scale(0.97);
-    filter: blur(4px);
   }
 }
-/* 手机上弹窗从底部升起 */
 @keyframes sheet-in {
   from {
     opacity: 0;
@@ -425,27 +457,61 @@
 }
 @keyframes fog-drift {
   from {
-    transform: translateX(-6%);
-    opacity: 0.75;
+    transform: translate3d(-4%, 0, 0);
+    opacity: 0.78;
   }
   to {
-    transform: translateX(6%);
+    transform: translate3d(4%, -1.5%, 0);
     opacity: 1;
   }
 }
+@keyframes cue-stem {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scaleY(0.84);
+  }
+  50% {
+    opacity: 0.88;
+    transform: scaleY(1.08);
+  }
+}
+@keyframes cue-float {
+  0%,
+  100% {
+    opacity: 0.48;
+    transform: translateY(0);
+  }
+  50% {
+    opacity: 0.96;
+    transform: translateY(5px);
+  }
+}
+@keyframes scan-sweep {
+  0% {
+    transform: translateX(-110%);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translateX(240%);
+    opacity: 0;
+  }
+}
 
-/* 页面过渡：旧页面雾隐、新页面雾散；同名元素（顶栏、工具图标和名字）在两页之间移动 */
+/* 页面过渡：旧页面淡隐、新页面柔和上浮；同名元素（顶栏、工具名字）在两页之间衔接 */
 ::view-transition-old(root) {
   animation: mist-out var(--dur-quick) var(--ease-in) both;
 }
 ::view-transition-new(root) {
-  animation: mist-in var(--dur-gentle) var(--ease-out) 80ms both;
+  animation: mist-in var(--dur-gentle) var(--ease-out) 60ms both;
 }
 ::view-transition-group(*) {
   animation-duration: var(--dur-gentle);
   animation-timing-function: var(--ease-in-out);
 }
-/* 文字类共享元素按高度缩放、靠左对齐，避免字被拉宽 */
 ::view-transition-old(*.tool-name),
 ::view-transition-new(*.tool-name) {
   height: 100%;
@@ -453,17 +519,11 @@
   object-fit: contain;
   object-position: left center;
 }
-/* 主题切换：整页一起做圆形扩散，临时去掉共享元素命名 */
-.vt-theme::view-transition-old(root),
-.vt-theme::view-transition-new(root) {
-  animation: none;
-  mix-blend-mode: normal;
-}
-.vt-theme [data-vt] {
-  view-transition-name: none !important;
-}
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
   *,
   *::before,
   *::after {
@@ -472,7 +532,6 @@
     animation-delay: 0ms !important;
     transition-duration: 1ms !important;
   }
-  /* 页面过渡只保留 dur-quick 以内的淡入淡出，共享元素直接出现在终点 */
   ::view-transition-old(root) {
     animation: fade-out var(--dur-quick) linear both !important;
   }

@@ -2,7 +2,6 @@ import { lazy, Suspense, type ReactNode } from "react";
 import { isRouteErrorResponse, Links, Meta, Outlet, Scripts, ScrollRestoration } from "react-router";
 import "~/design/global.css";
 import { AppShell } from "~/shell/AppShell";
-import { themeBootScript } from "~/shell/theme-boot";
 import favicon from "../../icons/favicon.svg?url";
 import type { Route } from "./+types/root";
 
@@ -10,13 +9,12 @@ export const links: Route.LinksFunction = () => [{ rel: "icon", type: "image/svg
 
 export function Layout({ children }: { children: ReactNode }) {
   return (
-    // 启动脚本在水合前就会给 html 写上 data-theme
-    <html lang="zh-CN" suppressHydrationWarning>
+    <html lang="zh-CN">
       <head>
         <meta charSet="utf-8" />
         {/* interactive-widget：安卓 Chrome 弹出软键盘时缩小布局视口，手机上贴底的对话框跟着上移，底部的输入框不被键盘挡住。TOY 的 index.html 同样写了 */}
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
-        <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
+        <meta name="theme-color" content="#0a0e0c" />
         <Meta />
         <Links />
       </head>

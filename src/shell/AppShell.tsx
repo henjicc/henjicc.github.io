@@ -27,11 +27,6 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   useEffect(() => setImagePresenter(setPreviewSrc), []);
 
-  // 外壳整个页面生命周期都在，不用取消监听
-  useEffect(() => {
-    void import("./theme-color").then((m) => m.watchThemeColor());
-  }, []);
-
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
@@ -49,8 +44,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         <SiteHeader
           mode={handle.tool ? "solid" : headerMode}
           tool={tool}
-          // 场景页的顶栏压在照片上，不占位
-          className={handle.header === "scene" && !handle.tool ? "-mb-16" : undefined}
+          // 场景页的顶栏悬浮压在照片上，不占位
+          className={handle.header === "scene" && !handle.tool ? "-mb-17" : undefined}
         />
       )}
       <main>{children}</main>

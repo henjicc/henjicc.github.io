@@ -2,7 +2,6 @@ import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, normalizePath, type Plugin, type UserConfig } from "vite";
-import { themeBootScript } from "./src/shell/theme-boot.ts";
 
 // B 站 TOY 包（由 scripts/toy.ts 调用，不直接用）：同一批页面组件，哈希路由，相对路径，只在这里注入官方 SDK。
 // 打包目标和要放进包里的工具由 scripts/toy.ts 通过环境变量传进来。
@@ -37,10 +36,7 @@ function toyHtml(title: string): Plugin {
       handler(html) {
         return {
           html: html.replace("%TOY_TITLE%", title),
-          tags: [
-            { tag: "script", children: themeBootScript, injectTo: "head-prepend" },
-            { tag: "script", attrs: { src: TOY_SDK_URL }, injectTo: "head" },
-          ],
+          tags: [{ tag: "script", attrs: { src: TOY_SDK_URL }, injectTo: "head" }],
         };
       },
     },

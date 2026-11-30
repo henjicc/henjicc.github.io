@@ -1,5 +1,5 @@
 import { ArrowRight, ArrowUpRight, type LucideIcon } from "lucide-react";
-import type { MouseEvent, ReactNode } from "react";
+import type { CSSProperties, MouseEvent, PointerEvent, ReactNode } from "react";
 import { Link } from "react-router";
 import { cn } from "~/ui/lib/utils";
 import { Tag } from "~/ui/tag";
@@ -13,18 +13,16 @@ type ToolCardProps = {
   status?: "live" | "plan";
   /** 站内地址，走路由和共享元素过渡。 */
   to?: string;
-  /** 站外地址（如“想要别的工具？”去 B 站私信）。 */
+  /** 站外地址。 */
   href?: string;
   onClick?: (event: MouseEvent<HTMLAnchorElement>) => void;
-  /** 宽卡片右侧的动态小样。 */
-  glyph?: ReactNode;
-  /** 次要入口（如“想要别的工具？”）：surface-raised 底、灰色图标、没有箭头，横排成一条，不和工具抢眼。 */
-  quiet?: boolean;
+  /** 上半区的情绪微场景橱窗；未传入时用柔和聚光灯展示图标，便于未来新工具零配置接入。 */
+  stage?: ReactNode;
+  /** 底部运行方式说明（如“浏览器本地”或“自备模型接口”）。 */
+  meta?: string;
   className?: string;
+  style?: CSSProperties;
 };
-
-const cardBase =
-  "group relative grid min-h-49 gap-5 rounded-lg border border-line bg-surface p-5 text-ink transition-[translate,border-color,box-shadow,background-color] duration-(--dur-quick) ease-out";
 
 export function iconBlock(plan: boolean, size: "md" | "sm" = "md") {
   return cn(
@@ -34,71 +32,78 @@ export function iconBlock(plan: boolean, size: "md" | "sm" = "md") {
   );
 }
 
-function ToolCard({ id, name, summary, icon: Icon, status = "live", to, href, onClick, glyph, quiet, className }: ToolCardProps) {
+function trackSpotlight(e: PointerEvent<HTMLElement>) {
+  const rect = e.currentTarget.getBoundingClientRect();
+  e.currentTarget.style.setProperty("--mx", `${e.clientX - rect.left}px`);
+  e.currentTarget.style.setProperty("--my", `${e.clientY - rect.top}px`);
+}
+
+function DefaultStage({ icon: Icon }: { icon: LucideIcon }) {
+  return (
+    <div className="relative z-1 grid size-16 place-items-center rounded-lg border border-line-strong bg-ground/80 text-ink-muted shadow-inner-light transition-[border-color,color,transform] duration-(--dur-base) ease-out group-hover:scale-105 group-hover:border-sky/60 group-hover:text-sky-text">
+      <Icon aria-hidden className="size-7" />
+    </div>
+  );
+}
+
+function ToolCard({ id, name, summary, icon: Icon, status = "live", to, href, onClick, stage, meta, className, style }: ToolCardProps) {
   const plan = status === "plan";
-  // 站内链接用 →，只有去别的网站才用 ↗
   const Arrow = to ? ArrowRight : ArrowUpRight;
-  if (quiet) {
-    return (
-      <a
-        href={href}
-        target="_blank"
-        rel="noreferrer"
-        onClick={onClick}
-        className={cn(
-          "focus-ring press flex min-h-16 items-center gap-4 rounded-lg border border-line bg-surface-raised px-5 py-4 text-ink hover:border-line-strong",
-          className,
-        )}
-      >
-        <span className="grid size-9 flex-none place-items-center rounded-md bg-surface text-ink-muted [&_svg]:size-[18px]">
-          <Icon aria-hidden />
-        </span>
-        <span className="grid min-w-0 gap-0.5 sm:flex sm:items-baseline sm:gap-3">
-          <b className="text-ui font-semibold">{name}</b>
-          <span className="text-ui font-normal text-ink-muted">{summary}</span>
-        </span>
-      </a>
-    );
-  }
+
   const body = (
     <>
-      <div className="flex min-w-0 flex-col">
-        <div className="flex items-start justify-between">
-          <span className={iconBlock(plan)} {...(plan ? {} : toolTransition(id, "icon"))}>
-            <Icon aria-hidden />
-          </span>
+      <div className="relative flex aspect-16/10 items-center justify-center overflow-hidden border-b border-line bg-surface-sunken p-4">
+        <div aria-hidden className="stage-dots pointer-events-none absolute inset-0 opacity-50" />
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(75%_65%_at_50%_20%,rgba(28,58,44,0.26),transparent_74%)] transition-opacity duration-(--dur-gentle) ease-out group-hover:opacity-100"
+        />
+        {stage ?? <DefaultStage icon={Icon} />}
+      </div>
+
+      <div className="relative z-1 flex flex-1 flex-col gap-2 px-5 pt-4.5 pb-5">
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="m-0 text-title-3 text-ink">
+            <span {...(plan ? {} : toolTransition(id, "name"))}>{name}</span>
+          </h3>
           {plan ? (
             <Tag tone="amber">计划中</Tag>
           ) : (
             <Arrow
               aria-hidden
-              className="size-[18px] text-ink-faint transition-[color,translate] duration-(--dur-quick) ease-out group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-sky-text"
+              className="size-[17px] -translate-x-0.5 text-ink-faint transition-[color,transform] duration-(--dur-base) ease-out group-hover:translate-x-0.5 group-hover:text-sky-text"
             />
           )}
         </div>
-        <h3 className="mt-5 mb-1 text-title-3">
-          <span {...(plan ? {} : toolTransition(id, "name"))}>{name}</span>
-        </h3>
-        <p className="m-0 text-ui font-normal leading-[1.6] text-ink-muted">{summary}</p>
+        <p className="m-0 text-ui leading-[1.65] font-normal text-ink-muted">{summary}</p>
+        {meta ? (
+          <div className="mt-auto flex items-center gap-2 pt-2 text-micro text-ink-faint">
+            <span aria-hidden className={cn("size-1.5 rounded-full", plan ? "bg-amber/80" : "bg-sky/80")} />
+            <span>{meta}</span>
+          </div>
+        ) : null}
       </div>
-      {glyph ? <div className="relative min-h-[150px] overflow-hidden rounded-md bg-surface-sunken">{glyph}</div> : null}
     </>
   );
-  const interactive = cn(
-    cardBase,
-    glyph && "grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] items-stretch",
-    "focus-ring hover:-translate-y-0.5 hover:border-line-strong hover:shadow-lift active:translate-y-0 active:scale-99",
-    className,
-  );
-  if (plan) return <div className={cn(cardBase, "bg-transparent", className)}>{body}</div>;
-  if (to)
+
+  const shared = cn("group focus-ring mood-card flex flex-col text-ink", className);
+
+  if (plan) {
     return (
-      <Link to={to} viewTransition onClick={onClick} className={interactive}>
+      <div className={cn(shared, "opacity-80")} style={style}>
+        {body}
+      </div>
+    );
+  }
+  if (to) {
+    return (
+      <Link to={to} viewTransition onClick={onClick} onPointerMove={trackSpotlight} className={shared} style={style}>
         {body}
       </Link>
     );
+  }
   return (
-    <a href={href} target="_blank" rel="noreferrer" onClick={onClick} className={interactive}>
+    <a href={href} target="_blank" rel="noreferrer" onClick={onClick} onPointerMove={trackSpotlight} className={shared} style={style}>
       {body}
     </a>
   );

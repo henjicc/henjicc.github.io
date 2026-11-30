@@ -153,11 +153,10 @@ test.describe("手机顶栏和菜单", () => {
     test.skip(!mobile(page), "菜单只在手机顶栏里");
   });
 
-  test("菜单开在顶栏下面，标出当前页，里面能切换主题，关掉后焦点回到菜单按钮", async ({ page }) => {
+  test("菜单开在顶栏下面，标出当前页，关掉后焦点回到菜单按钮", async ({ page }) => {
     await page.goto("/about/");
     const header = page.locator("header").first();
-    // 手机顶栏只有 Logo、搜索和菜单
-    await expect(header.getByRole("button", { name: "切换主题" })).toBeHidden();
+    await expect(header.getByRole("button", { name: "切换主题" })).toHaveCount(0);
     const menuButton = header.getByRole("button", { name: "菜单" });
     await menuButton.click();
     const menu = page.getByRole("dialog", { name: "菜单" });
@@ -168,22 +167,16 @@ test.describe("手机顶栏和菜单", () => {
     await expect(menu.getByRole("link", { name: "关于" })).toHaveAttribute("aria-current", "page");
     await expect(menu.getByRole("link", { name: "小工具" })).not.toHaveAttribute("aria-current", /.+/);
     await expect(menu.getByRole("link", { name: "作品" })).toHaveCount(showVideos ? 1 : 0);
+    await expect(menu.getByRole("button", { name: /切换到/ })).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(menu).toBeHidden();
     await expect(menuButton).toBeFocused();
-
-    const html = page.locator("html");
-    const theme = await html.getAttribute("data-theme");
-    await menuButton.click();
-    await menu.getByRole("button", { name: /切换到/ }).click();
-    await expect(html).not.toHaveAttribute("data-theme", theme ?? "__none__");
   });
 
   test("可点的东西不小于 44×44", async ({ page }) => {
     // 作品页有排序的分段控件；不显示视频时没有作品页，换成关于页
     await page.goto(showVideos ? "/works/" : "/about/");
     const targets = [
-      page.locator("header").first().getByRole("button", { name: "搜索" }),
       page.locator("header").first().getByRole("button", { name: "菜单" }),
       ...(showVideos ? [page.getByRole("radio", { name: "最多播放" })] : []),
       page.getByRole("contentinfo").getByRole("link").first(),
@@ -196,12 +189,11 @@ test.describe("手机顶栏和菜单", () => {
   });
 });
 
-test("命令面板：视频分组（不显示视频时没有）；1440×900 下不用滚动就能看到“关于”；关掉后焦点回到搜索按钮", async ({ page }) => {
+test("命令面板：快捷键 Ctrl+K 打开，1440×900 下不用滚动就能看到“关于”，Esc 关闭", async ({ page }) => {
   test.skip(mobile(page), "按桌面尺寸核对");
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
-  const search = page.locator("header").getByRole("button", { name: /搜索/ }).first();
-  await search.click();
+  await page.keyboard.press("Control+k");
   const dialog = page.getByRole("dialog", { name: "搜索" });
   await expect(dialog.getByRole("option", { name: "关于" })).toBeVisible();
   await expect(dialog.getByText("视频", { exact: true })).toHaveCount(showVideos ? 1 : 0);
@@ -213,7 +205,6 @@ test("命令面板：视频分组（不显示视频时没有）；1440×900 下�
   expect(a.y + a.height).toBeLessThanOrEqual(l.y + l.height);
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
-  await expect(search).toBeFocused();
 });
 
 test("工具页脚写明文件去哪", async ({ page }) => {
@@ -241,23 +232,12 @@ test.describe(() => {
   });
 });
 
-test("theme-color 跟着当前主题", async ({ page }) => {
-  await page.emulateMedia({ colorScheme: "dark" });
+test("theme-color 固定与夜雾深色底一致", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
   await page.goto("/tools/");
   const meta = page.locator('meta[name="theme-color"]');
-  const ground = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--ground").trim());
-  const night = await ground();
-  await expect(meta).toHaveAttribute("content", night);
-  if (mobile(page)) {
-    await page.getByRole("button", { name: "菜单" }).click();
-    await page.getByRole("button", { name: /切换到/ }).click();
-  } else {
-    await page.getByRole("button", { name: "切换主题" }).click();
-  }
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "dawn");
-  const dawn = await ground();
-  expect(dawn).not.toBe(night);
-  await expect(meta).toHaveAttribute("content", dawn);
+  const ground = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--ground").trim());
+  await expect(meta).toHaveAttribute("content", ground);
 });
 
 test("手机上软键盘弹出时，贴底的对话框跟着可见区域上移，正在填的输入框不被挡住", async ({ page }) => {

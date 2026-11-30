@@ -64,15 +64,20 @@ test.describe("不显示视频时", () => {
   test.skip(showVideos, "只在关掉视频时检查");
   test.use({ allowDocument404: true });
 
-  test("首页没有视频，频道数据和关注按钮还在", async ({ page }) => {
+  test("首页没有视频，静林首屏、向下引导和情绪网格正常，不含已移除元素", async ({ page }) => {
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1, name: "痕继痕迹" })).toBeVisible();
-    await expect(page.getByText("粉丝", { exact: true })).toBeVisible();
-    await expect(page.getByRole("link", { name: /去 B 站看看/ })).toBeVisible();
+    await expect(page.getByText(/朋友关注/)).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "社交平台" }).getByRole("link", { name: /哔哩哔哩/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: "向下查看小工具" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 2, name: "趁手的小工具" })).toBeVisible();
     await expect(page.locator('a[href*="bilibili.com/video/"]')).toHaveCount(0);
     await expect(page.getByText("最新一期")).toHaveCount(0);
     await expect(page.getByRole("link", { name: "作品" })).toHaveCount(0);
     await expect(page.locator('a[href^="/works"]')).toHaveCount(0);
+    await expect(page.getByText(/想要别的工具/)).toHaveCount(0);
+    await expect(page.getByRole("contentinfo")).not.toContainText("MiSans");
+    await expect(page.getByRole("contentinfo")).toContainText("©");
   });
 
   test("/works/ 是 404 页，浏览器里跳过去也是", async ({ page }) => {
@@ -96,21 +101,12 @@ test("关于：介绍和各平台主页", async ({ page }) => {
   }
 });
 
-test("切换主题后重新打开还是选过的那套", async ({ page }) => {
+test("全站固定深色夜雾，不显示明暗切换按钮", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await page.goto("/");
-  const html = page.locator("html");
-  await expect(html).not.toHaveAttribute("data-theme", /.+/);
-  // 手机顶栏没有主题按钮，主题切换在菜单里
-  if ((page.viewportSize()?.width ?? 1280) < 768) {
-    await page.getByRole("button", { name: "菜单" }).click();
-    await page.getByRole("button", { name: "切换到夜雾" }).click();
-  } else {
-    await page.getByRole("button", { name: "切换主题" }).click();
-  }
-  await expect(html).toHaveAttribute("data-theme", "night");
-  await page.reload();
-  await expect(html).toHaveAttribute("data-theme", "night");
+  await expect(page.getByRole("button", { name: /切换主题/ })).toHaveCount(0);
+  const ground = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--ground").trim());
+  expect(ground).toBe("#0a0e0c");
 });
 
 test("从工具箱打开随机抽取，抽一次", async ({ page }) => {

@@ -1,23 +1,22 @@
 /*
- * 雾林令牌：代码里所有颜色、字号、间距、圆角、模糊、时长和曲线的唯一数值来源。
- * 令牌名照搬设计系统；两边不一致时以这里为准，再回头更新设计系统。
- * 主题：默认夜雾（night）；html[data-theme] 是访客手动选的主题，没有这个属性时跟随系统。
+ * 静林夜雾令牌：代码里所有颜色、字号、间距、圆角、模糊、时长和曲线的唯一数值来源。
+ * 全站固定深色夜雾色调（不提供浅色切换）。
  * 本文件不放进任何 @layer：Tailwind 的默认主题变量在 @layer theme 里，同名的 --radius-*、--ease-*、--font-sans 由这里覆盖。
  */
 :root {
   color-scheme: dark;
-  --ground: #0f1211;
-  --surface: #161a18;
-  --surface-raised: #1e2321;
-  --surface-sunken: #0a0c0b;
-  --mist: rgba(226,236,231,0.07);
-  --mist-strong: rgba(226,236,231,0.13);
-  --mist-line: rgba(226,236,231,0.16);
-  --line: #2b302e;
-  --line-strong: #66726d;
-  --ink: #ebefed;
-  --ink-muted: #a9b4af;
-  --ink-faint: #74807b;
+  --ground: #0a0e0c;
+  --surface: #121815;
+  --surface-raised: #18211c;
+  --surface-sunken: #070a09;
+  --mist: rgba(226, 240, 233, 0.06);
+  --mist-strong: rgba(226, 240, 233, 0.12);
+  --mist-line: rgba(226, 240, 233, 0.15);
+  --line: rgba(226, 240, 233, 0.10);
+  --line-strong: rgba(226, 240, 233, 0.22);
+  --ink: #eef4f1;
+  --ink-muted: #9aa9a1;
+  --ink-faint: #64736b;
   --sky: #06b6ff;
   --on-sky: #00131d;
   --sky-text: #6fd3ff;
@@ -31,27 +30,29 @@
   --amber-soft: #2d2410;
   --ember: #ff8a73;
   --ember-soft: #3a1813;
-  --scene-veil-top: rgba(8,12,10,0.30);
-  --scene-veil-mid: rgba(8,12,10,0.66);
+  --scene-veil-top: rgba(8, 13, 11, 0.14);
+  --scene-veil-mid: rgba(8, 13, 11, 0.24);
+  --scene-veil-low: rgba(8, 13, 11, 0.68);
   --scene-veil-end: var(--ground);
-  --on-scene: #f4f7f5;
-  --on-scene-muted: #c3cec8;
-  --shadow-lift: 0 10px 28px rgba(0,0,0,0.38);
-  --shadow-float: 0 20px 56px rgba(0,0,0,0.55), 0 0 0 1px rgba(226,236,231,0.08);
-  --shadow-glow: 0 8px 28px rgba(6,182,255,0.30);
-  --inner-light: inset 0 1px 0 rgba(255,255,255,0.07);
+  --on-scene: #f4f8f6;
+  --on-scene-muted: rgba(238, 246, 242, 0.78);
+  --on-scene-faint: rgba(232, 242, 237, 0.58);
+  --shadow-lift: 0 18px 42px rgba(0, 0, 0, 0.36);
+  --shadow-float: 0 22px 58px rgba(0, 0, 0, 0.56), 0 0 0 1px rgba(226, 240, 233, 0.08);
+  --shadow-glow: 0 8px 28px rgba(6, 182, 255, 0.28);
+  --inner-light: inset 0 1px 0 rgba(255, 255, 255, 0.06);
 
   --font-sans: MiSans, "HarmonyOS Sans SC", "PingFang SC", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
   --font-num: MiSans, "HarmonyOS Sans SC", "PingFang SC", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
-  --type-hero-size: 96px;
-  --type-hero-leading: 1;
-  --type-hero-weight: 800;
-  --type-hero-tracking: 0.02em;
-  --type-display-size: 60px;
+  --type-hero-size: 82px;
+  --type-hero-leading: 1.04;
+  --type-hero-weight: 700;
+  --type-hero-tracking: 0.03em;
+  --type-display-size: 56px;
   --type-display-leading: 1.1;
-  --type-display-weight: 800;
+  --type-display-weight: 700;
   --type-display-tracking: 0.01em;
-  --type-title-1-size: 40px;
+  --type-title-1-size: 36px;
   --type-title-1-leading: 1.2;
   --type-title-1-weight: 700;
   --type-title-1-tracking: 0;
@@ -59,7 +60,7 @@
   --type-title-2-leading: 1.3;
   --type-title-2-weight: 700;
   --type-title-2-tracking: 0;
-  --type-title-3-size: 20px;
+  --type-title-3-size: 19px;
   --type-title-3-leading: 1.4;
   --type-title-3-weight: 600;
   --type-title-3-tracking: 0;
@@ -111,98 +112,20 @@
   --radius-xs: 4px;
   --radius-sm: 8px;
   --radius-md: 12px;
-  --radius-lg: 18px;
-  --radius-xl: 28px;
+  --radius-lg: 16px;
+  --radius-xl: 26px;
   --radius-full: 999px;
   --blur-mist: 20px;
-  --blur-bar: 16px;
+  --blur-bar: 18px;
   --blur-enter: 6px;
   --dur-instant: 90ms;
-  --dur-quick: 150ms;
-  --dur-base: 220ms;
-  --dur-gentle: 340ms;
+  --dur-quick: 160ms;
+  --dur-base: 260ms;
+  --dur-gentle: 380ms;
   --dur-scene: 560ms;
-  --dur-ambient: 48s;
+  --dur-ambient: 42s;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-in: cubic-bezier(0.55, 0, 0.75, 0.2);
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
   --ease-linear: linear;
-}
-
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme="night"]) {
-    color-scheme: light;
-    --ground: #edf1ef;
-    --surface: #f8faf9;
-    --surface-raised: #ffffff;
-    --surface-sunken: #e3e8e5;
-    --mist: rgba(255,255,255,0.56);
-    --mist-strong: rgba(255,255,255,0.78);
-    --mist-line: rgba(20,40,30,0.12);
-    --line: #d9dfdb;
-    --line-strong: #7f8a85;
-    --ink: #16201b;
-    --ink-muted: #56615c;
-    --ink-faint: #828c87;
-    --sky: #0b9be0;
-    --on-sky: #00131d;
-    --sky-text: #00669d;
-    --sky-soft: #ddf2ff;
-    --sky-line: #2f93cf;
-    --focus-ring: #006aa3;
-    --forest: #2b5a44;
-    --moss: #1d7a4a;
-    --moss-soft: #e2f3e8;
-    --amber: #8a5a00;
-    --amber-soft: #fbefd6;
-    --ember: #c0341d;
-    --ember-soft: #fce5df;
-    --scene-veil-top: rgba(237,241,239,0.20);
-    --scene-veil-mid: rgba(237,241,239,0.66);
-    --scene-veil-end: var(--ground);
-    --on-scene: #102019;
-    --on-scene-muted: #3a4a42;
-    --shadow-lift: 0 10px 28px rgba(22,32,27,0.10);
-    --shadow-float: 0 20px 56px rgba(22,32,27,0.16), 0 0 0 1px rgba(22,32,27,0.06);
-    --shadow-glow: 0 8px 24px rgba(11,155,224,0.28);
-    --inner-light: inset 0 1px 0 rgba(255,255,255,0.9);
-  }
-}
-
-:root[data-theme="dawn"] {
-  color-scheme: light;
-  --ground: #edf1ef;
-  --surface: #f8faf9;
-  --surface-raised: #ffffff;
-  --surface-sunken: #e3e8e5;
-  --mist: rgba(255,255,255,0.56);
-  --mist-strong: rgba(255,255,255,0.78);
-  --mist-line: rgba(20,40,30,0.12);
-  --line: #d9dfdb;
-  --line-strong: #7f8a85;
-  --ink: #16201b;
-  --ink-muted: #56615c;
-  --ink-faint: #828c87;
-  --sky: #0b9be0;
-  --on-sky: #00131d;
-  --sky-text: #00669d;
-  --sky-soft: #ddf2ff;
-  --sky-line: #2f93cf;
-  --focus-ring: #006aa3;
-  --forest: #2b5a44;
-  --moss: #1d7a4a;
-  --moss-soft: #e2f3e8;
-  --amber: #8a5a00;
-  --amber-soft: #fbefd6;
-  --ember: #c0341d;
-  --ember-soft: #fce5df;
-  --scene-veil-top: rgba(237,241,239,0.20);
-  --scene-veil-mid: rgba(237,241,239,0.66);
-  --scene-veil-end: var(--ground);
-  --on-scene: #102019;
-  --on-scene-muted: #3a4a42;
-  --shadow-lift: 0 10px 28px rgba(22,32,27,0.10);
-  --shadow-float: 0 20px 56px rgba(22,32,27,0.16), 0 0 0 1px rgba(22,32,27,0.06);
-  --shadow-glow: 0 8px 24px rgba(11,155,224,0.28);
-  --inner-light: inset 0 1px 0 rgba(255,255,255,0.9);
 }

@@ -11,7 +11,7 @@ export function openWindow(url: string): void {
   window.open(url, "_blank", "noopener,noreferrer");
 }
 
-/** localStorage 里的键：henji:<命名空间>:<键>。主题的启动脚本（src/shell/theme.ts）也按这个格式读。 */
+/** localStorage 里的键：henji:<命名空间>:<键>。 */
 export function localKey(namespace: string, key: string): string {
   return `henji:${namespace}:${key}`;
 }

@@ -153,3 +153,37 @@ test("本机存储满了时，预设不显示成已保存", async ({ page, isMob
   await expect(page.getByText("已保存预设“满了”")).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^满了/ })).toHaveCount(0);
 });
+
+test("画布直拖无顶部偏移浮窗，滚轮缩放与 Shift+滚轮旋转生效", async ({ page, isMobile }) => {
+  test.skip(isMobile, "滚轮与 Shift+滚轮为桌面鼠标交互");
+  await page.goto("/tools/watermark/");
+  await page.locator("input[type=file][multiple]").setInputFiles(await syntheticPng(page, "直拖.png", 800, 500, 200));
+  const canvas = page.getByRole("img", { name: "预览：直拖.png" });
+  await expect(canvas).toBeVisible();
+  const box = (await canvas.boundingBox())!;
+  const cx = box.x + box.width / 2;
+  const cy = box.y + box.height / 2;
+
+  // 拖动水印期间不出现顶部数值浮窗
+  await page.mouse.move(cx, cy);
+  await page.mouse.down();
+  await page.mouse.move(cx + 80, cy + 40, { steps: 6 });
+  await expect(page.getByText(/平铺偏移|· [+-]?\d/)).toHaveCount(0);
+  await page.mouse.up();
+
+  // 选中/悬停水印后滚轮放大、Shift+滚轮旋转
+  await page.getByRole("tab", { name: "样式" }).click();
+  const sizeInput = page.getByRole("textbox", { name: "大小数值" });
+  const rotInput = page.getByRole("textbox", { name: "旋转数值" });
+  const sizeBefore = Number(await sizeInput.inputValue());
+  const rotBefore = Number(await rotInput.inputValue());
+
+  await page.mouse.move(cx + 80, cy + 40);
+  await page.mouse.wheel(0, -200);
+  await expect.poll(async () => Number(await sizeInput.inputValue())).toBeGreaterThan(sizeBefore);
+
+  await page.keyboard.down("Shift");
+  await page.mouse.wheel(0, -200);
+  await page.keyboard.up("Shift");
+  await expect.poll(async () => Number(await rotInput.inputValue())).not.toBe(rotBefore);
+});

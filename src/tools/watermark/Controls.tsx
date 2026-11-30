@@ -35,7 +35,7 @@ import {
   type MarkSettings,
 } from "./logic/settings";
 import { libraryError, Presets } from "./Presets";
-import { useApp, useDraft, useLibrary, type ImageItem } from "./store";
+import { useApp, useDraft, useLibrary, useLiveMark, type ImageItem } from "./store";
 
 type TabId = "content" | "position" | "style" | "settings";
 
@@ -84,25 +84,31 @@ function PositionGrid({
   onSelect: (cell: Cell) => void;
   onResetOffset: () => void;
 }) {
-  const hasOffset = offsetX !== 0 || offsetY !== 0;
+  // 仅九宫格示意图订阅手势实时态，让落点随画布直拖丝滑同步，同时不触发整栏重渲染
+  const live = useLiveMark((s) => s.draft);
+  const activeCell = live && live.position !== "tile" ? live.position : cell;
+  const activeOffsetX = live ? live.offsetX : offsetX;
+  const activeOffsetY = live ? live.offsetY : offsetY;
+  const activeRotation = live ? live.rotation : rotation;
+  const hasOffset = Math.abs(activeOffsetX) > 0.01 || Math.abs(activeOffsetY) > 0.01;
 
   // 在 16:10 构图框里同步反映真实偏移后的水印落点
   const dot = useMemo(() => {
     const w = item?.width ?? 1600;
     const h = item?.height ?? 1000;
-    const rad = (rotation * Math.PI) / 180;
-    const c = singleCenter(w, h, w * 0.14, h * 0.08, rad, cell, offsetX, offsetY);
+    const rad = (activeRotation * Math.PI) / 180;
+    const c = singleCenter(w, h, w * 0.14, h * 0.08, rad, activeCell, activeOffsetX, activeOffsetY);
     const clamp = (v: number) => Math.min(93, Math.max(7, v));
     return { x: clamp((c.x / w) * 100), y: clamp((c.y / h) * 100) };
-  }, [item?.width, item?.height, rotation, cell, offsetX, offsetY]);
+  }, [item?.width, item?.height, activeRotation, activeCell, activeOffsetX, activeOffsetY]);
 
   return (
     <div className="grid gap-2.5">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-baseline gap-2">
-          <span className="text-caption font-bold text-ink">{CELL_NAMES[cell]}</span>
+          <span className="text-caption font-bold text-ink">{CELL_NAMES[activeCell]}</span>
           <span className="font-num text-micro text-ink-muted tabular-nums">
-            {hasOffset ? `${formatSigned(offsetX)}, ${formatSigned(offsetY)}` : "无偏移"}
+            {hasOffset ? `${formatSigned(activeOffsetX)}, ${formatSigned(activeOffsetY)}` : "无偏移"}
           </span>
         </div>
         {hasOffset ? (
@@ -122,7 +128,7 @@ function PositionGrid({
 
         <RadioGroup.Root
           aria-label="九宫格位置"
-          value={cell}
+          value={activeCell}
           onValueChange={(v) => onSelect(v as Cell)}
           orientation="horizontal"
           loop
@@ -146,14 +152,14 @@ function PositionGrid({
         {/* 实时水印落点指示器（与画布直拖 1:1 同步） */}
         <span
           aria-hidden
-          style={{ left: `${dot.x}%`, top: `${dot.y}%`, rotate: `${Math.max(-60, Math.min(60, rotation))}deg` }}
+          style={{ left: `${dot.x}%`, top: `${dot.y}%`, rotate: `${Math.max(-60, Math.min(60, activeRotation))}deg` }}
           className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 flex h-3 w-7 items-center justify-center rounded-[3px] border border-ink/80 bg-ink/25 shadow-[0_0_10px_rgba(255,255,255,0.22)]"
         >
           <span className="h-[2px] w-3.5 rounded-full bg-ink" />
         </span>
       </div>
 
-      <p className="m-0 text-micro text-ink-faint">在画布上按住水印可直接拖动，自动匹配就近九宫格并记录偏移</p>
+      <p className="m-0 text-micro text-ink-faint">画布上按住拖动移动，滚轮缩放，Shift + 滚轮旋转</p>
     </div>
   );
 }
@@ -284,6 +290,56 @@ function MarkImagePicker() {
   );
 }
 
+function OffsetSliders({ offsetX, offsetY }: { offsetX: number; offsetY: number }) {
+  const live = useLiveMark((s) => s.draft);
+  return (
+    <>
+      <Slider label="向右偏移" editable unit="%" step={0.1} {...OFFSET_RANGE} value={live ? live.offsetX : offsetX} resetValue={0} onValueChange={(v) => patchSettings({ offsetX: v })} />
+      <Slider label="向下偏移" editable unit="%" step={0.1} {...OFFSET_RANGE} value={live ? live.offsetY : offsetY} resetValue={0} onValueChange={(v) => patchSettings({ offsetY: v })} />
+    </>
+  );
+}
+
+function TransformSliders({
+  size,
+  rotation,
+  unit,
+  defaultSize,
+  defaultRotation,
+}: {
+  size: number;
+  rotation: number;
+  unit: "percent" | "px";
+  defaultSize: number;
+  defaultRotation: number;
+}) {
+  const live = useLiveMark((s) => s.draft);
+  const sizeRange = SIZE_RANGE[unit];
+  return (
+    <>
+      <Slider
+        label="大小"
+        editable
+        unit={unit === "percent" ? "%" : " px"}
+        {...sizeRange}
+        step={unit === "percent" ? 0.1 : 1}
+        value={live ? live.size : size}
+        resetValue={Math.min(sizeRange.max, Math.max(sizeRange.min, defaultSize))}
+        onValueChange={(v) => patchSettings({ size: v })}
+      />
+      <Slider
+        label="旋转"
+        editable
+        unit="°"
+        {...ROTATION_RANGE}
+        value={live ? live.rotation : rotation}
+        resetValue={defaultRotation}
+        onValueChange={(v) => patchSettings({ rotation: v })}
+      />
+    </>
+  );
+}
+
 function RenderEngineRow() {
   const [gpu, setGpu] = useState<boolean | null>(null);
   useEffect(() => {
@@ -313,7 +369,6 @@ export function Controls({ settings, item }: { settings: MarkSettings; item: Ima
 
   const s = settings;
   const tile = s.position === "tile";
-  const sizeRange = SIZE_RANGE[unit];
 
   function onTabKeyDown(e: React.KeyboardEvent, idx: number) {
     if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
@@ -437,9 +492,8 @@ export function Controls({ settings, item }: { settings: MarkSettings; item: Ima
                   <Slider label="垂直间隔" editable unit="%" {...SPACING_RANGE} value={s.spacingY} resetValue={defaults.spacingY} onValueChange={(spacingY) => patchSettings({ spacingY })} />
                 </ControlGroup>
                 <ControlGroup title="网格偏移">
-                  <Slider label="向右偏移" editable unit="%" step={0.5} {...OFFSET_RANGE} value={s.offsetX} resetValue={0} onValueChange={(offsetX) => patchSettings({ offsetX })} />
-                  <Slider label="向下偏移" editable unit="%" step={0.5} {...OFFSET_RANGE} value={s.offsetY} resetValue={0} onValueChange={(offsetY) => patchSettings({ offsetY })} />
-                  <p className="m-0 text-micro text-ink-faint">在画布任意位置按住拖动，可无缝无限平移整张水印</p>
+                  <OffsetSliders offsetX={s.offsetX} offsetY={s.offsetY} />
+                  <p className="m-0 text-micro text-ink-faint">画布任意处按住拖动无限平移，滚轮缩放，Shift + 滚轮旋转</p>
                 </ControlGroup>
               </>
             ) : (
@@ -456,8 +510,7 @@ export function Controls({ settings, item }: { settings: MarkSettings; item: Ima
                   />
                 </ControlGroup>
                 <ControlGroup title="微调偏移">
-                  <Slider label="向右偏移" editable unit="%" step={0.5} {...OFFSET_RANGE} value={s.offsetX} resetValue={0} onValueChange={(offsetX) => patchSettings({ offsetX })} />
-                  <Slider label="向下偏移" editable unit="%" step={0.5} {...OFFSET_RANGE} value={s.offsetY} resetValue={0} onValueChange={(offsetY) => patchSettings({ offsetY })} />
+                  <OffsetSliders offsetX={s.offsetX} offsetY={s.offsetY} />
                 </ControlGroup>
               </>
             )}
@@ -467,17 +520,7 @@ export function Controls({ settings, item }: { settings: MarkSettings; item: Ima
         {tab === "style" ? (
           <>
             <ControlGroup title="外观">
-              <Slider
-                label="大小"
-                editable
-                unit={unit === "percent" ? "%" : " px"}
-                {...sizeRange}
-                step={unit === "percent" ? 0.5 : 1}
-                value={s.size}
-                resetValue={Math.min(sizeRange.max, Math.max(sizeRange.min, defaults.size))}
-                onValueChange={(size) => patchSettings({ size })}
-              />
-              <Slider label="旋转" editable unit="°" {...ROTATION_RANGE} value={s.rotation} resetValue={defaults.rotation} onValueChange={(rotation) => patchSettings({ rotation })} />
+              <TransformSliders size={s.size} rotation={s.rotation} unit={unit} defaultSize={defaults.size} defaultRotation={defaults.rotation} />
               <Slider
                 label="不透明度"
                 editable

@@ -161,3 +161,9 @@ type Session = Selection & {
 
 /** 打开的图片只在内存里。 */
 export const useSession = create<Session>()(() => ({ images: [], currentId: null, selected: [], anchor: null, selectMode: false }));
+
+/**
+ * 拖拽 / 滚轮缩放旋转过程中的纯内存实时态（不写 localStorage、不触发全树重渲染）：
+ * 只有 16:10 九宫格示意图订阅它，手势结束后清零并一次性落盘到 useDraft。
+ */
+export const useLiveMark = create<{ draft: MarkSettings | null }>(() => ({ draft: null }));

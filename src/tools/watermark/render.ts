@@ -12,8 +12,14 @@ export const measureText: Measure = (text, font) => {
   return measureContext.measureText(text).width;
 };
 
-export function planFor(settings: MarkSettings, size: { width: number; height: number }, unit: SizeUnit, mark: Mark | undefined): DrawPlan | null {
-  return planWatermark(settings, size, unit, measureText, mark ?? null);
+export function planFor(
+  settings: MarkSettings,
+  size: { width: number; height: number },
+  unit: SizeUnit,
+  mark: Mark | undefined,
+  opts?: { skipTileCenters?: boolean },
+): DrawPlan | null {
+  return planWatermark(settings, size, unit, measureText, mark ?? null, opts);
 }
 
 /**

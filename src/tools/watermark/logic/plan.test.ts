@@ -4,6 +4,8 @@ import {
   planWatermark,
   resolveFontSize,
   resolveImageMarkSize,
+  rotateByWheel,
+  scaleSizeByWheel,
   singleCenter,
   tileCenters,
   tilePeriodPercent,
@@ -126,32 +128,55 @@ describe("绘制方案", () => {
   });
 });
 
-describe("画布直拖反算与无限平铺折返", () => {
-  it("拖到靠近左上或右下时自动匹配对应九宫格，并能精确还原回拖拽坐标", () => {
-    const m = matchAnchorFromCenter(1000, 500, 100, 50, 0, 145, 70, false);
+describe("画布直拖反算、无限平铺折返与滚轮缩放旋转", () => {
+  it("拖到靠近左上或右下时自动匹配对应九宫格，并保持亚像素精度还原回拖拽坐标", () => {
+    const m = matchAnchorFromCenter(1000, 500, 100, 50, 0, 146.3, 71.7, false);
     expect(m.cell).toBe("top-left");
     const restored = singleCenter(1000, 500, 100, 50, 0, m.cell, m.offsetX, m.offsetY);
-    expect(restored.x).toBeCloseTo(145, 0);
-    expect(restored.y).toBeCloseTo(70, 0);
+    expect(restored.x).toBeCloseTo(146.3, 1);
+    expect(restored.y).toBeCloseTo(71.7, 1);
   });
-  it("拖到接近正中时触发磁性吸附，偏移归零", () => {
-    const m = matchAnchorFromCenter(1000, 500, 100, 50, 0, 504, 253, true);
-    expect(m.cell).toBe("center");
-    expect(m.offsetX).toBe(0);
-    expect(m.offsetY).toBe(0);
-    expect(m.snapX).toBeCloseTo(0.5);
-    expect(m.snapY).toBeCloseTo(0.5);
+  it("拖到非常接近正中时触发轻度磁性吸附，偏移归零；稍离开时不强行拉扯", () => {
+    const snapped = matchAnchorFromCenter(1000, 500, 100, 50, 0, 504, 252, true);
+    expect(snapped.cell).toBe("center");
+    expect(snapped.offsetX).toBe(0);
+    expect(snapped.offsetY).toBe(0);
+    expect(snapped.snapX).toBeCloseTo(0.5);
+    expect(snapped.snapY).toBeCloseTo(0.5);
+    const free = matchAnchorFromCenter(1000, 500, 100, 50, 0, 510, 260, true);
+    expect(free.snapX).toBeNull();
+    expect(free.snapY).toBeNull();
   });
-  it("平铺无限偏移超出 ±100% 时按视觉周期折返，画出的网格位置完全不变", () => {
+  it("平铺无限偏移超出 ±100% 时按视觉周期折返（含 >100% 大周期），网格位置完全连续", () => {
     const { periodX, periodY } = tilePeriodPercent(1000, 500, 100, 50, 100, 100);
-    const wrappedX = wrapTileOffset(135, periodX);
-    const wrappedY = wrapTileOffset(-145, periodY);
+    const wrappedX = wrapTileOffset(135.42, periodX);
+    const wrappedY = wrapTileOffset(-145.18, periodY);
     expect(wrappedX).toBeGreaterThanOrEqual(-100);
     expect(wrappedX).toBeLessThanOrEqual(100);
     expect(wrappedY).toBeGreaterThanOrEqual(-100);
     expect(wrappedY).toBeLessThanOrEqual(100);
-    expect(tileCenters(1000, 500, 100, 50, 100, 100, wrappedX, wrappedY)).toEqual(
-      tileCenters(1000, 500, 100, 50, 100, 100, 135, -145),
-    );
+    const wrappedCenters = tileCenters(1000, 500, 100, 50, 100, 100, wrappedX, wrappedY);
+    const rawCenters = tileCenters(1000, 500, 100, 50, 100, 100, 135.42, -145.18);
+    expect(wrappedCenters).toHaveLength(rawCenters.length);
+    for (let i = 0; i < rawCenters.length; i++) {
+      expect(wrappedCenters[i]!.x).toBeCloseTo(rawCenters[i]!.x, 6);
+      expect(wrappedCenters[i]!.y).toBeCloseTo(rawCenters[i]!.y, 6);
+    }
+    // 周期为 120%（>100% 且 <=200%）时照样无缝折返不撞墙
+    expect(wrapTileOffset(115, 120)).toBeCloseTo(-5, 2);
+  });
+  it("GPU 快速路径传 skipTileCenters 时不生成 centers 数组但保留 tile 周期参数", () => {
+    const plan = planWatermark({ ...base, position: "tile" }, image, "percent", measure, null, { skipTileCenters: true })!;
+    expect(plan.tile).toBeDefined();
+    expect(plan.centers).toEqual([]);
+  });
+  it("滚轮缩放按比例平稳增减，Shift + 滚轮旋转跨 ±180° 连续循环", () => {
+    expect(scaleSizeByWheel(10, "percent", 1)).toBeGreaterThan(10);
+    expect(scaleSizeByWheel(10, "percent", -1)).toBeLessThan(10);
+    expect(scaleSizeByWheel(1, "percent", 1)).toBeGreaterThan(1);
+    expect(scaleSizeByWheel(100, "percent", 5)).toBe(100);
+    expect(scaleSizeByWheel(40, "px", 1)).toBeGreaterThan(40);
+    expect(rotateByWheel(178, 1)).toBe(-177);
+    expect(rotateByWheel(-178, -1)).toBe(177);
   });
 });

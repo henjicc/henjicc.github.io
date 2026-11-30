@@ -1,8 +1,10 @@
-// WebGPU 水印合成管线：单次光栅化水印图元上传 GPU，片元着色器并行完成旋转、无限平铺与透明度合成。
-// 不支持 WebGPU、纹理超限或设备丢失时返回 false，调用方无感回退到 Canvas 2D（drawWatermarked）。
-import { fontCss, type DrawPlan } from "./logic/plan";
+// WebGPU 水印合成管线：
+// 1. 预览走直出交换链（createGpuPreviewSurface）：直接绑定可见 <canvas> 的 webgpu 上下文，
+//    缓存底图纹理、水印图元纹理与 GPUBindGroup，拖动/旋转/平铺时每帧仅同步写入 64 字节 Uniform + draw(3)，零拷贝零异步延迟。
+// 2. 导出走离屏 WebGPU 合成（renderWatermarkedGpu），与预览共享同一 GPUDevice 与管线。
+// 3. 不支持 WebGPU、纹理超限或设备丢失时返回 false / null，调用方无感回退 Canvas 2D。
+import { fontCss, rotatedBounds, type DrawPlan } from "./logic/plan";
 
-// 轻量 WebGPU 最小类型声明（不引入额外 @webgpu/types 依赖）
 type GpuLike = {
   requestAdapter(): Promise<GpuAdapterLike | null>;
   getPreferredCanvasFormat(): string;
@@ -20,7 +22,11 @@ type GpuDeviceLike = {
   createCommandEncoder(): GpuEncoderLike;
   queue: {
     writeBuffer(buf: GpuBufferLike, offset: number, data: ArrayBufferView): void;
-    copyExternalImageToTexture(src: { source: CanvasImageSource }, dst: { texture: GpuTextureLike }, size: [number, number]): void;
+    copyExternalImageToTexture(
+      src: { source: CanvasImageSource },
+      dst: { texture: GpuTextureLike; premultipliedAlpha?: boolean },
+      size: [number, number],
+    ): void;
     submit(cmds: unknown[]): void;
   };
 };
@@ -40,6 +46,7 @@ type GpuCanvasContextLike = {
   getCurrentTexture(): GpuTextureLike;
 };
 
+// 全链路预乘 Alpha 合成：无锯齿黑边、零除法开销，并直接匹配 WebGPU canvas premultiplied 输出
 const WGSL = /* wgsl */ `
 struct Uniforms {
   outSize: vec2f,
@@ -50,7 +57,8 @@ struct Uniforms {
   invScale: f32,
   rotation: f32,
   opacity: f32,
-  flags: u32, // bit 0: isTile, bit 1: opaqueWhiteBg
+  // bit 0: isTile, bit 1: opaqueWhiteBg, bit 2: hasMark, bits 8..15: radX, bits 16..23: radY
+  flags: u32,
 };
 
 @group(0) @binding(0) var<uniform> u: Uniforms;
@@ -74,7 +82,6 @@ fn vs(@builtin(vertex_index) idx: u32) -> VsOut {
 }
 
 fn sampleStamp(delta: vec2f, cosR: f32, sinR: f32) -> vec4f {
-  // 逆旋转回水印局部坐标
   let lx = delta.x * cosR + delta.y * sinR;
   let ly = -delta.x * sinR + delta.y * cosR;
   let suv = vec2f(lx / u.boxSize.x + 0.5, ly / u.boxSize.y + 0.5);
@@ -84,44 +91,46 @@ fn sampleStamp(delta: vec2f, cosR: f32, sinR: f32) -> vec4f {
   return textureSampleLevel(stampTex, linSampler, suv, 0.0);
 }
 
-fn blendOver(dst: vec4f, src: vec4f) -> vec4f {
-  let sa = src.a;
-  let outA = sa + dst.a * (1.0 - sa);
-  if (outA <= 0.0001) { return vec4f(0.0); }
-  let rgb = (src.rgb * sa + dst.rgb * dst.a * (1.0 - sa)) / outA;
-  return vec4f(rgb, outA);
+fn blendOverPremul(dst: vec4f, src: vec4f) -> vec4f {
+  return src + dst * (1.0 - src.a);
 }
 
 @fragment
 fn fs(in: VsOut) -> @location(0) vec4f {
-  var base = textureSampleLevel(srcTex, linSampler, in.uv, 0.0);
+  let uv = in.pos.xy / u.outSize;
+  var base = textureSampleLevel(srcTex, linSampler, uv, 0.0);
   if ((u.flags & 2u) != 0u) {
-    base = vec4f(base.rgb * base.a + vec3f(1.0) * (1.0 - base.a), 1.0);
+    base = vec4f(base.rgb + vec3f(1.0) * (1.0 - base.a), 1.0);
   }
-  let p = in.uv * u.outSize * u.invScale;
+  if ((u.flags & 4u) == 0u) {
+    return base;
+  }
+
+  let p = in.pos.xy * u.invScale;
   let cosR = cos(u.rotation);
   let sinR = sin(u.rotation);
 
   if ((u.flags & 1u) == 0u) {
-    let s = sampleStamp(p - u.singleCenter, cosR, sinR);
-    return blendOver(base, vec4f(s.rgb, s.a * u.opacity));
+    let s = sampleStamp(p - u.singleCenter, cosR, sinR) * u.opacity;
+    return blendOverPremul(base, s);
   }
 
-  // 砖块错行无限平铺：遍历附近 3×3 邻格，确保大角度旋转的长文字在格界处也绝不裁切
+  let radX = i32((u.flags >> 8u) & 0xffu);
+  let radY = i32((u.flags >> 16u) & 0xffu);
   let baseRow = floor((p.y - u.tileStart.y) / u.tileCell.y);
   var color = base;
-  for (var dr: i32 = -1; dr <= 1; dr++) {
+  for (var dr: i32 = -radY; dr <= radY; dr++) {
     let row = baseRow + f32(dr);
     let cy = u.tileStart.y + row * u.tileCell.y;
     let odd = abs(row - floor(row * 0.5) * 2.0) > 0.5;
     let shift = select(0.0, u.tileCell.x * 0.5, odd);
     let baseCol = floor((p.x - u.tileStart.x - shift) / u.tileCell.x);
-    for (var dc: i32 = -1; dc <= 1; dc++) {
+    for (var dc: i32 = -radX; dc <= radX; dc++) {
       let col = baseCol + f32(dc);
       let cx = u.tileStart.x + shift + col * u.tileCell.x;
-      let s = sampleStamp(p - vec2f(cx, cy), cosR, sinR);
-      if (s.a > 0.001) {
-        color = blendOver(color, vec4f(s.rgb, s.a * u.opacity));
+      let s = sampleStamp(p - vec2f(cx, cy), cosR, sinR) * u.opacity;
+      if (s.a > 0.0005) {
+        color = blendOverPremul(color, s);
       }
     }
   }
@@ -129,35 +138,59 @@ fn fs(in: VsOut) -> @location(0) vec4f {
 }
 `;
 
-type GpuState = {
+type GpuCore = {
   device: GpuDeviceLike;
   format: string;
   pipeline: unknown;
+  bindGroupLayout: unknown;
   sampler: unknown;
   uniformBuffer: GpuBufferLike;
-  canvas: HTMLCanvasElement;
-  ctx: GpuCanvasContextLike;
+  uniformF32: Float32Array;
+  uniformU32: Uint32Array;
+  dummyStamp: GpuTextureLike;
+  // 共享底图与水印图元纹理缓存（拖动/旋转/改透明度全程零重新上传）
   stampKey: string;
   stampTex: GpuTextureLike | null;
   sourceRef: CanvasImageSource | null;
   sourceW: number;
   sourceH: number;
   sourceTex: GpuTextureLike | null;
+  cachedBindGroup: unknown;
+  cachedBgSrc: GpuTextureLike | null;
+  cachedBgStamp: GpuTextureLike | null;
+  // 仅导出路径使用的离屏 WebGPU 画布
+  exportCanvas: HTMLCanvasElement;
+  exportCtx: GpuCanvasContextLike;
+  lost: boolean;
 };
 
-let statePromise: Promise<GpuState | null> | null = null;
+let corePromise: Promise<GpuCore | null> | null = null;
+let resolvedCore: GpuCore | null | undefined = undefined;
+const lostListeners = new Set<() => void>();
 
-async function initGpu(): Promise<GpuState | null> {
-  if (typeof navigator === "undefined" || typeof document === "undefined") return null;
+async function initCore(): Promise<GpuCore | null> {
+  if (typeof navigator === "undefined" || typeof document === "undefined") {
+    resolvedCore = null;
+    return null;
+  }
   const gpu = (navigator as unknown as { gpu?: GpuLike }).gpu;
-  if (!gpu) return null;
+  if (!gpu) {
+    resolvedCore = null;
+    return null;
+  }
   try {
     const adapter = await gpu.requestAdapter();
-    if (!adapter) return null;
+    if (!adapter) {
+      resolvedCore = null;
+      return null;
+    }
     const device = await adapter.requestDevice();
-    const canvas = document.createElement("canvas");
-    const ctx = canvas.getContext("webgpu") as GpuCanvasContextLike | null;
-    if (!ctx) return null;
+    const exportCanvas = document.createElement("canvas");
+    const exportCtx = exportCanvas.getContext("webgpu") as GpuCanvasContextLike | null;
+    if (!exportCtx) {
+      resolvedCore = null;
+      return null;
+    }
     const format = gpu.getPreferredCanvasFormat();
     const shader = device.createShaderModule({ code: WGSL });
     const pipeline = device.createRenderPipeline({
@@ -166,42 +199,67 @@ async function initGpu(): Promise<GpuState | null> {
       fragment: { module: shader, entryPoint: "fs", targets: [{ format }] },
       primitive: { topology: "triangle-list" },
     });
-    const sampler = device.createSampler({ magFilter: "linear", minFilter: "linear" });
+    const bindGroupLayout = (pipeline as { getBindGroupLayout(i: number): unknown }).getBindGroupLayout(0);
+    const sampler = device.createSampler({ magFilter: "linear", minFilter: "linear", addressModeU: "clamp-to-edge", addressModeV: "clamp-to-edge" });
     // 16 × 4 bytes = 64 bytes 对齐
     const uniformBuffer = device.createBuffer({ size: 64, usage: 0x40 | 0x08 }); // UNIFORM | COPY_DST
-    const st: GpuState = {
+    const uniformF32 = new Float32Array(16);
+    const uniformU32 = new Uint32Array(uniformF32.buffer);
+    // 空水印时的 1×1 透明占位纹理，保持管线绑定结构一致
+    const dummyStamp = device.createTexture({ size: [1, 1], format: "rgba8unorm", usage: 0x04 | 0x02 });
+    const core: GpuCore = {
       device,
       format,
       pipeline,
+      bindGroupLayout,
       sampler,
       uniformBuffer,
-      canvas,
-      ctx,
+      uniformF32,
+      uniformU32,
+      dummyStamp,
       stampKey: "",
       stampTex: null,
       sourceRef: null,
       sourceW: 0,
       sourceH: 0,
       sourceTex: null,
+      cachedBindGroup: null,
+      cachedBgSrc: null,
+      cachedBgStamp: null,
+      exportCanvas,
+      exportCtx,
+      lost: false,
     };
+    resolvedCore = core;
     void device.lost.then(() => {
-      st.stampTex?.destroy();
-      st.sourceTex?.destroy();
-      statePromise = null;
+      core.lost = true;
+      core.stampTex?.destroy();
+      core.sourceTex?.destroy();
+      core.dummyStamp.destroy();
+      corePromise = null;
+      resolvedCore = undefined;
+      for (const fn of lostListeners) fn();
     });
-    return st;
+    return core;
   } catch {
+    resolvedCore = null;
     return null;
   }
 }
 
-function getGpu(): Promise<GpuState | null> {
-  statePromise ??= initGpu();
-  return statePromise;
+export function initGpuCore(): Promise<GpuCore | null> {
+  corePromise ??= initCore();
+  return corePromise;
+}
+
+/** 同步读取已就绪的 WebGPU 核心状态；尚未探测时返回 undefined。 */
+export function isWebGpuReadySync(): boolean | undefined {
+  if (resolvedCore === undefined) return undefined;
+  return resolvedCore !== null && !resolvedCore.lost;
 }
 
 export async function isWebGpuAvailable(): Promise<boolean> {
-  return (await getGpu()) !== null;
+  return (await initGpuCore()) !== null;
 }
 
 function sourceSize(src: CanvasImageSource): [number, number] {
@@ -211,8 +269,8 @@ function sourceSize(src: CanvasImageSource): [number, number] {
 }
 
 function rasterizeStamp(plan: DrawPlan, scale: number, markImage: CanvasImageSource | null, maxDim: number): HTMLCanvasElement | null {
-  // 留 4px 透明边防线性采样边缘渗色；最小 2×2
-  const pad = 4;
+  // 留 8px 透明边防斜体字出头与线性滤波边缘渗色
+  const pad = 8;
   const w = Math.min(maxDim, Math.max(2, Math.ceil(plan.box.width * scale) + pad * 2));
   const h = Math.min(maxDim, Math.max(2, Math.ceil(plan.box.height * scale) + pad * 2));
   const c = document.createElement("canvas");
@@ -244,8 +302,167 @@ function stampSignature(plan: DrawPlan, scale: number): string {
   return `txt:${plan.content.family}:${plan.content.fontSize.toFixed(2)}:${plan.content.color}:${s}:${plan.content.lines.map((l) => l.text).join("\n")}`;
 }
 
+function drawOnCore(
+  core: GpuCore,
+  targetCtx: GpuCanvasContextLike,
+  outW: number,
+  outH: number,
+  source: CanvasImageSource,
+  plan: DrawPlan | null,
+  scale: number,
+  markImage: CanvasImageSource | null,
+  opaqueWhiteBg: boolean,
+): boolean {
+  if (core.lost) return false;
+  const [srcW, srcH] = sourceSize(source);
+  const maxDim = core.device.limits.maxTextureDimension2D;
+  if (!outW || !outH || !srcW || !srcH || outW > maxDim || outH > maxDim || srcW > maxDim || srcH > maxDim) return false;
+
+  try {
+    // 1. 底图纹理缓存（同张图拖水印全程零上传）
+    if (core.sourceRef !== source || core.sourceW !== srcW || core.sourceH !== srcH || !core.sourceTex) {
+      core.sourceTex?.destroy();
+      core.sourceTex = core.device.createTexture({ size: [srcW, srcH], format: "rgba8unorm", usage: 0x04 | 0x02 | 0x10 });
+      core.device.queue.copyExternalImageToTexture({ source }, { texture: core.sourceTex, premultipliedAlpha: true }, [srcW, srcH]);
+      core.sourceRef = source;
+      core.sourceW = srcW;
+      core.sourceH = srcH;
+    }
+
+    // 2. 水印图元纹理缓存（拖动/旋转/改透明度/平铺平移全程零重绘零上传）
+    const hasMark = Boolean(plan && (plan.content.kind === "text" || markImage));
+    let activeStamp: GpuTextureLike = core.dummyStamp;
+    let boxW = 1;
+    let boxH = 1;
+    if (hasMark && plan) {
+      const sig = stampSignature(plan, scale);
+      if (core.stampKey !== sig || !core.stampTex) {
+        const stampCanvas = rasterizeStamp(plan, scale, markImage, maxDim);
+        if (!stampCanvas) return false;
+        core.stampTex?.destroy();
+        core.stampTex = core.device.createTexture({
+          size: [stampCanvas.width, stampCanvas.height],
+          format: "rgba8unorm",
+          usage: 0x04 | 0x02 | 0x10,
+        });
+        core.device.queue.copyExternalImageToTexture({ source: stampCanvas }, { texture: core.stampTex, premultipliedAlpha: true }, [
+          stampCanvas.width,
+          stampCanvas.height,
+        ]);
+        core.stampKey = sig;
+      }
+      if (!core.stampTex) return false;
+      activeStamp = core.stampTex;
+      boxW = core.stampTex.width / scale;
+      boxH = core.stampTex.height / scale;
+    }
+
+    // 3. 复用 GPUBindGroup（纹理未变时零对象分配）
+    if (!core.cachedBindGroup || core.cachedBgSrc !== core.sourceTex || core.cachedBgStamp !== activeStamp) {
+      core.cachedBindGroup = core.device.createBindGroup({
+        layout: core.bindGroupLayout,
+        entries: [
+          { binding: 0, resource: { buffer: core.uniformBuffer } },
+          { binding: 1, resource: core.sampler },
+          { binding: 2, resource: core.sourceTex.createView() },
+          { binding: 3, resource: activeStamp.createView() },
+        ],
+      });
+      core.cachedBgSrc = core.sourceTex;
+      core.cachedBgStamp = activeStamp;
+    }
+
+    // 4. 计算旋转平铺所需的精确邻格半径，防止大角度长文字在紧间距下被裁切
+    let radX = 1;
+    let radY = 1;
+    if (hasMark && plan?.tile) {
+      const rb = rotatedBounds(boxW, boxH, plan.rotation);
+      radX = Math.min(8, Math.max(1, Math.ceil(rb.width / 2 / plan.tile.cellW) + 1));
+      radY = Math.min(8, Math.max(1, Math.ceil(rb.height / 2 / plan.tile.cellH) + 1));
+    }
+
+    const f32 = core.uniformF32;
+    const u32 = core.uniformU32;
+    const single = plan?.centers[0] ?? { x: 0, y: 0 };
+    f32[0] = outW;
+    f32[1] = outH;
+    f32[2] = boxW;
+    f32[3] = boxH;
+    f32[4] = single.x;
+    f32[5] = single.y;
+    f32[6] = plan?.tile?.cellW ?? 1;
+    f32[7] = plan?.tile?.cellH ?? 1;
+    f32[8] = plan?.tile?.startX ?? 0;
+    f32[9] = plan?.tile?.startY ?? 0;
+    f32[10] = 1 / scale;
+    f32[11] = plan?.rotation ?? 0;
+    f32[12] = plan?.opacity ?? 1;
+    u32[13] = (plan?.tile ? 1 : 0) | (opaqueWhiteBg ? 2 : 0) | (hasMark ? 4 : 0) | (radX << 8) | (radY << 16);
+    core.device.queue.writeBuffer(core.uniformBuffer, 0, f32);
+
+    const encoder = core.device.createCommandEncoder();
+    const pass = encoder.beginRenderPass({
+      colorAttachments: [
+        {
+          view: targetCtx.getCurrentTexture().createView(),
+          loadOp: "clear",
+          clearValue: { r: 0, g: 0, b: 0, a: 0 },
+          storeOp: "store",
+        },
+      ],
+    });
+    pass.setPipeline(core.pipeline);
+    pass.setBindGroup(0, core.cachedBindGroup);
+    pass.draw(3);
+    pass.end();
+    core.device.queue.submit([encoder.finish()]);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export type GpuPreviewSurface = {
+  /** 同步直出到可见画布，零拷贝、零 await。 */
+  draw: (width: number, height: number, source: CanvasImageSource, plan: DrawPlan | null, scale: number, markImage: CanvasImageSource | null) => boolean;
+  dispose: () => void;
+};
+
 /**
- * 尝试用 WebGPU 合成底图与水印并直接 GPU 拷入 targetCtx；返回 true 表示渲染完成，false 表示需回退 Canvas 2D。
+ * 为可见预览 <canvas> 创建直出交换链的 WebGPU 渲染面。
+ * 必须在 WebGPU 核心已就绪后调用；设备丢失时通过 onLost 回调无缝切回 Canvas 2D。
+ */
+export function createGpuPreviewSurface(canvas: HTMLCanvasElement, onLost?: () => void): GpuPreviewSurface | null {
+  const core = resolvedCore;
+  if (!core || core.lost) return null;
+  const ctx = canvas.getContext("webgpu") as GpuCanvasContextLike | null;
+  if (!ctx) return null;
+
+  let configuredW = 0;
+  let configuredH = 0;
+  const handleLost = () => onLost?.();
+  if (onLost) lostListeners.add(handleLost);
+
+  return {
+    draw(width, height, source, plan, scale, markImage) {
+      if (core.lost) return false;
+      if (canvas.width !== width || canvas.height !== height || configuredW !== width || configuredH !== height) {
+        canvas.width = width;
+        canvas.height = height;
+        ctx.configure({ device: core.device, format: core.format, alphaMode: "premultiplied" });
+        configuredW = width;
+        configuredH = height;
+      }
+      return drawOnCore(core, ctx, width, height, source, plan, scale, markImage, false);
+    },
+    dispose() {
+      if (onLost) lostListeners.delete(handleLost);
+    },
+  };
+}
+
+/**
+ * 导出路径：用 WebGPU 离屏合成并拷入 2D 导出画布；返回 false 时调用方回退 Canvas 2D。
  */
 export async function renderWatermarkedGpu(
   targetCtx: CanvasRenderingContext2D,
@@ -256,109 +473,24 @@ export async function renderWatermarkedGpu(
   background?: string,
 ): Promise<boolean> {
   if (!plan || (plan.content.kind === "image" && !markImage)) return false;
-  // 只有白色背景或透明背景走片元着色器快速路径
   if (background && background !== "#ffffff") return false;
-  const st = await getGpu();
-  if (!st) return false;
+  const core = await initGpuCore();
+  if (!core || core.lost) return false;
 
   const outW = targetCtx.canvas.width;
   const outH = targetCtx.canvas.height;
-  const [srcW, srcH] = sourceSize(source);
-  const maxDim = st.device.limits.maxTextureDimension2D;
-  if (!outW || !outH || !srcW || !srcH || outW > maxDim || outH > maxDim || srcW > maxDim || srcH > maxDim) return false;
-
-  try {
-    // 1. 源图纹理缓存（同张照片拖水印时零重复上传！）
-    if (st.sourceRef !== source || st.sourceW !== srcW || st.sourceH !== srcH || !st.sourceTex) {
-      st.sourceTex?.destroy();
-      st.sourceTex = st.device.createTexture({ size: [srcW, srcH], format: "rgba8unorm", usage: 0x04 | 0x02 | 0x10 }); // TEXTURE_BINDING | COPY_DST | RENDER_ATTACHMENT
-      st.device.queue.copyExternalImageToTexture({ source }, { texture: st.sourceTex }, [srcW, srcH]);
-      st.sourceRef = source;
-      st.sourceW = srcW;
-      st.sourceH = srcH;
-    }
-
-    // 2. 水印单图元纹理缓存（文字/Logo 内容与尺寸不变时拖动零重复光栅化！）
-    const sig = stampSignature(plan, scale);
-    let boxW = plan.box.width;
-    let boxH = plan.box.height;
-    if (st.stampKey !== sig || !st.stampTex) {
-      const stampCanvas = rasterizeStamp(plan, scale, markImage, maxDim);
-      if (!stampCanvas) return false;
-      st.stampTex?.destroy();
-      st.stampTex = st.device.createTexture({
-        size: [stampCanvas.width, stampCanvas.height],
-        format: "rgba8unorm",
-        usage: 0x04 | 0x02 | 0x10,
-      });
-      st.device.queue.copyExternalImageToTexture({ source: stampCanvas }, { texture: st.stampTex }, [stampCanvas.width, stampCanvas.height]);
-      st.stampKey = sig;
-    }
-    if (!st.stampTex) return false;
-    // 补偿 4px 透明边
-    boxW = st.stampTex.width / scale;
-    boxH = st.stampTex.height / scale;
-
-    if (st.canvas.width !== outW || st.canvas.height !== outH) {
-      st.canvas.width = outW;
-      st.canvas.height = outH;
-      st.ctx.configure({ device: st.device, format: st.format, alphaMode: "premultiplied" });
-    }
-
-    const f32 = new Float32Array(16);
-    const u32 = new Uint32Array(f32.buffer);
-    const single = plan.centers[0] ?? { x: 0, y: 0 };
-    f32[0] = outW;
-    f32[1] = outH;
-    f32[2] = boxW;
-    f32[3] = boxH;
-    f32[4] = single.x;
-    f32[5] = single.y;
-    f32[6] = plan.tile?.cellW ?? 1;
-    f32[7] = plan.tile?.cellH ?? 1;
-    f32[8] = plan.tile?.startX ?? 0;
-    f32[9] = plan.tile?.startY ?? 0;
-    f32[10] = 1 / scale;
-    f32[11] = plan.rotation;
-    f32[12] = plan.opacity;
-    u32[13] = (plan.tile ? 1 : 0) | (background ? 2 : 0);
-    st.device.queue.writeBuffer(st.uniformBuffer, 0, f32);
-
-    const bindGroup = st.device.createBindGroup({
-      layout: (st.pipeline as { getBindGroupLayout(i: number): unknown }).getBindGroupLayout(0),
-      entries: [
-        { binding: 0, resource: { buffer: st.uniformBuffer } },
-        { binding: 1, resource: st.sampler },
-        { binding: 2, resource: st.sourceTex.createView() },
-        { binding: 3, resource: st.stampTex.createView() },
-      ],
-    });
-
-    const encoder = st.device.createCommandEncoder();
-    const pass = encoder.beginRenderPass({
-      colorAttachments: [
-        {
-          view: st.ctx.getCurrentTexture().createView(),
-          loadOp: "clear",
-          clearValue: { r: 0, g: 0, b: 0, a: 0 },
-          storeOp: "store",
-        },
-      ],
-    });
-    pass.setPipeline(st.pipeline);
-    pass.setBindGroup(0, bindGroup);
-    pass.draw(3);
-    pass.end();
-    st.device.queue.submit([encoder.finish()]);
-
-    // GPU-to-GPU 硬件位图拷入可见 2D 画布，保证与 Canvas 2D 回退共享同一画布节点
-    targetCtx.save();
-    targetCtx.setTransform(1, 0, 0, 1, 0, 0);
-    targetCtx.clearRect(0, 0, outW, outH);
-    targetCtx.drawImage(st.canvas, 0, 0);
-    targetCtx.restore();
-    return true;
-  } catch {
-    return false;
+  if (core.exportCanvas.width !== outW || core.exportCanvas.height !== outH) {
+    core.exportCanvas.width = outW;
+    core.exportCanvas.height = outH;
+    core.exportCtx.configure({ device: core.device, format: core.format, alphaMode: "premultiplied" });
   }
+  const ok = drawOnCore(core, core.exportCtx, outW, outH, source, plan, scale, markImage, Boolean(background));
+  if (!ok) return false;
+
+  targetCtx.save();
+  targetCtx.setTransform(1, 0, 0, 1, 0, 0);
+  targetCtx.clearRect(0, 0, outW, outH);
+  targetCtx.drawImage(core.exportCanvas, 0, 0);
+  targetCtx.restore();
+  return true;
 }

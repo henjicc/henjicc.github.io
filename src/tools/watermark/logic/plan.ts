@@ -1,6 +1,6 @@
 // 绘制方案：预览、WebGPU 和每一种导出都只用这一个函数算水印画在哪，结果就不会不一致。
 // 坐标都是原图的像素；预览和缩小的导出由绘制方整体缩放，不重新计算。
-import { CELLS, fontStack, OFFSET_RANGE, SIZE_RANGE, type Cell, type MarkSettings, type SizeUnit } from "./settings";
+import { CELLS, fontStack, OFFSET_RANGE, ROTATION_RANGE, SIZE_RANGE, type Cell, type MarkSettings, type SizeUnit } from "./settings";
 
 /** 量一行文字在给定 CSS 字体下的宽度。浏览器里用画布的 measureText，测试里传假的。 */
 export type Measure = (text: string, font: string) => number;
@@ -36,7 +36,7 @@ export type DrawPlan = {
   /** 水印内容占的框（未旋转）。 */
   box: { width: number; height: number };
   content: TextContent | ImageContent;
-  /** 每个水印中心的位置。 */
+  /** 每个水印中心的位置（GPU 平铺快速路径传 skipTileCenters 时可为空数组）。 */
   centers: { x: number; y: number }[];
   /** 仅平铺模式提供：与 centers 完全同源的周期参数，供 WebGPU 片元着色器无限平铺采样。 */
   tile?: TileLayout;
@@ -105,9 +105,11 @@ export function singleCenter(canvasW: number, canvasH: number, boxW: number, box
   return { x: clamp(x, b.width / 2, canvasW), y: clamp(y, b.height / 2, canvasH) };
 }
 
+const round2 = (v: number) => Math.round(v * 100) / 100 || 0;
+
 /**
- * 画布直拖反算：给定水印目标中心点 (cx, cy)，自动匹配距离最近的九宫格锚点，并算出相对该锚点的偏移百分比。
- * 同时返回磁性吸附的参考线坐标（单位 0..1），拖到接近中线或锚点时轻微吸附。
+ * 画布直拖反算：给定水印目标中心点 (cx, cy)，自动匹配距离最近的九宫格锚点，并算出 0.01% 亚像素精度的偏移百分比。
+ * 绝不按 0.5% 粗糙取整，避免拖动时出现阶梯跳动；磁性吸附阈值克制在 0.6%，只在贴近锚点轴线时轻微辅助。
  */
 export function matchAnchorFromCenter(
   canvasW: number,
@@ -140,18 +142,17 @@ export function matchAnchorFromCenter(
   let snapX: number | null = null;
   let snapY: number | null = null;
   if (snap) {
-    if (Math.abs(cx - bestAnchor.x) < canvasW * 0.015) {
+    if (Math.abs(cx - bestAnchor.x) < canvasW * 0.006) {
       cx = bestAnchor.x;
       snapX = bestAnchor.x / canvasW;
     }
-    if (Math.abs(cy - bestAnchor.y) < canvasH * 0.018) {
+    if (Math.abs(cy - bestAnchor.y) < canvasH * 0.006) {
       cy = bestAnchor.y;
       snapY = bestAnchor.y / canvasH;
     }
   }
 
-  const roundHalf = (v: number) => Math.round(v * 2) / 2;
-  const clampOffset = (v: number) => Math.min(OFFSET_RANGE.max, Math.max(OFFSET_RANGE.min, roundHalf(v))) || 0;
+  const clampOffset = (v: number) => Math.min(OFFSET_RANGE.max, Math.max(OFFSET_RANGE.min, round2(v))) || 0;
   return {
     cell: bestCell,
     offsetX: clampOffset(((cx - bestAnchor.x) / canvasW) * 100),
@@ -159,6 +160,26 @@ export function matchAnchorFromCenter(
     snapX,
     snapY,
   };
+}
+
+/** 鼠标滚轮缩放大小（steps > 0 放大，< 0 缩小），按比例缩放并保留细腻精度。 */
+export function scaleSizeByWheel(current: number, unit: SizeUnit, steps: number): number {
+  const range = SIZE_RANGE[unit];
+  const factor = Math.pow(1.08, steps);
+  const raw = current * factor;
+  // 极小值时保证单格滚轮也有可感知变化
+  const minStep = unit === "percent" ? 0.2 : 2;
+  const moved = Math.abs(raw - current) < minStep ? current + Math.sign(steps) * minStep : raw;
+  const clamped = Math.min(range.max, Math.max(range.min, moved));
+  return unit === "percent" ? Math.round(clamped * 10) / 10 : Math.round(clamped);
+}
+
+/** Shift + 滚轮旋转角度（steps > 0 顺时针，< 0 逆时针），跨 ±180° 连续循环无硬边界。 */
+export function rotateByWheel(currentDeg: number, steps: number): number {
+  let next = currentDeg + steps * 5;
+  while (next > ROTATION_RANGE.max) next -= 360;
+  while (next < ROTATION_RANGE.min) next += 360;
+  return Math.round(next * 10) / 10 || 0;
 }
 
 /** 平铺网格的水平与垂直视觉重复周期（占图片宽高的百分比）。垂直隔行错半格，完整周期为 2 格高。 */
@@ -173,18 +194,19 @@ export function tilePeriodPercent(canvasW: number, canvasH: number, boxW: number
 }
 
 /**
- * 无限平铺拖拽时的周期折返：按视觉周期把任意远的拖拽偏移折返进 [-100, 100]（兼容存储范围），
- * 视觉上完全无缝连续，没有任何拖拽边界墙。
+ * 无限平铺拖拽时的周期折返：按视觉周期把任意远的拖拽偏移折返进 [-100, 100]（span = 200%），
+ * 保持 0.01% 亚像素连续精度，视觉上完全无缝无边界墙。
  */
 export function wrapTileOffset(value: number, periodPercent: number): number {
   if (!Number.isFinite(value)) return 0;
-  if (periodPercent > 0 && periodPercent <= 100) {
+  const span = OFFSET_RANGE.max - OFFSET_RANGE.min;
+  if (periodPercent > 0 && periodPercent <= span) {
     let v = value;
     while (v > OFFSET_RANGE.max) v -= periodPercent;
     while (v < OFFSET_RANGE.min) v += periodPercent;
-    return Math.round(v * 2) / 2 || 0;
+    return round2(v);
   }
-  return Math.min(OFFSET_RANGE.max, Math.max(OFFSET_RANGE.min, Math.round(value * 2) / 2)) || 0;
+  return Math.min(OFFSET_RANGE.max, Math.max(OFFSET_RANGE.min, round2(value))) || 0;
 }
 
 export function tileGrid(canvasW: number, canvasH: number, boxW: number, boxH: number, spacingX: number, spacingY: number, offsetX: number, offsetY: number): TileLayout {
@@ -225,6 +247,7 @@ export function planWatermark(
   unit: SizeUnit,
   measure: Measure,
   markImage?: MarkImageInfo | null,
+  opts?: { skipTileCenters?: boolean },
 ): DrawPlan | null {
   const rotation = (s.rotation * Math.PI) / 180;
   let content: DrawPlan["content"];
@@ -245,7 +268,7 @@ export function planWatermark(
   }
   if (s.position === "tile") {
     const tile = tileGrid(image.width, image.height, box.width, box.height, s.spacingX, s.spacingY, s.offsetX, s.offsetY);
-    const centers = tileCenters(image.width, image.height, box.width, box.height, s.spacingX, s.spacingY, s.offsetX, s.offsetY);
+    const centers = opts?.skipTileCenters ? [] : tileCenters(image.width, image.height, box.width, box.height, s.spacingX, s.spacingY, s.offsetX, s.offsetY);
     return { opacity: s.opacity, rotation, box, content, centers, tile };
   }
   const centers = [singleCenter(image.width, image.height, box.width, box.height, rotation, s.position, s.offsetX, s.offsetY)];

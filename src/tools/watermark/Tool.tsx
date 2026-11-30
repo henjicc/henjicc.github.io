@@ -7,6 +7,7 @@ import { toast } from "~/ui/sonner";
 import { addFiles, factoryReset, isFactoryApp, resetToDefaults, targets, toggleSelectAll } from "./actions";
 import { Controls } from "./Controls";
 import { exportImages, missingMark, type ExportOutcome } from "./exporter";
+import { initGpuCore } from "./gpu-render";
 import { isHeic } from "./logic/output";
 import { summarize } from "./logic/settings";
 import meta from "./meta";
@@ -91,7 +92,10 @@ export default function Watermark() {
   const toy = platform.kind === "toy";
   const retryItems = retry && retry.key === targetKey() ? images.filter((im) => retry.ids.includes(im.id)) : [];
 
-  useEffect(() => () => clearTimeout(doneTimer.current), []);
+  useEffect(() => {
+    void initGpuCore();
+    return () => clearTimeout(doneTimer.current);
+  }, []);
 
   /**
    * retrying：这一轮是在重试上一轮没存上的图。重试轮里哪怕只剩一张，同批的其他图也已经在相册里了，

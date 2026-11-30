@@ -207,6 +207,30 @@ test("命令面板：快捷键 Ctrl+K 打开，1440×900 下不用滚动就能�
   await expect(dialog).toBeHidden();
 });
 
+test("工具页点“切换工具”原地展开仅搜工具的下拉面板并直接切换", async ({ page }) => {
+  test.skip(mobile(page), "顶栏切换工具只在桌面显示");
+  await page.goto("/tools/watermark/");
+  const trigger = page.getByRole("button", { name: "切换工具" });
+  await trigger.click();
+  const popover = page.getByRole("dialog", { name: "切换工具" });
+  await expect(popover).toBeVisible();
+  // 紧贴触发按钮下方展开，而不是整屏居中大窗
+  const tb = await box(trigger);
+  const pb = await box(popover);
+  expect(Math.abs(pb.x - tb.x)).toBeLessThan(24);
+  expect(pb.y).toBeGreaterThanOrEqual(tb.y + tb.height);
+  expect(pb.y).toBeLessThan(tb.y + tb.height + 24);
+  // 只列小工具，不含首页/关于等站点页面
+  await expect(popover.getByRole("option", { name: "随机抽取" })).toBeVisible();
+  await expect(popover.getByRole("option", { name: "首页" })).toHaveCount(0);
+  await expect(popover.getByRole("option", { name: "关于" })).toHaveCount(0);
+  await popover.getByRole("textbox", { name: "搜索工具" }).fill("抽取");
+  await expect(popover.getByRole("option")).toHaveCount(1);
+  await popover.getByRole("option", { name: "随机抽取" }).click();
+  await expect(page).toHaveURL(/\/tools\/random-picker\/$/);
+  await expect(popover).toBeHidden();
+});
+
 test("工具页脚写明文件去哪", async ({ page }) => {
   await page.goto("/tools/random-picker/");
   await expect(page.getByText("处理都在你的浏览器里，文件不会上传")).toHaveCount(1);

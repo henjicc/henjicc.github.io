@@ -44,6 +44,24 @@ export function createWebPlatform(): Platform {
       }
       return "failed";
     },
+    async readClipboardImages() {
+      if (!navigator.clipboard?.read) return { kind: "unsupported" };
+      try {
+        const items = await navigator.clipboard.read();
+        const files: File[] = [];
+        for (const item of items) {
+          const imageType = item.types.find((t) => t.startsWith("image/"));
+          if (!imageType) continue;
+          const blob = await item.getType(imageType);
+          const ext = imageType.split("/")[1]?.replace("+xml", "") || "png";
+          files.push(new File([blob], `剪贴板图片.${ext}`, { type: imageType }));
+        }
+        return files.length ? { kind: "ok", files } : { kind: "empty" };
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "NotAllowedError") return { kind: "denied" };
+        return { kind: "empty" };
+      }
+    },
     storage: {
       settings: localStore,
       local: localStore,

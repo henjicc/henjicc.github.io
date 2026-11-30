@@ -86,7 +86,7 @@ function CommandItem({ className, ...props }: React.ComponentProps<typeof Comman
   return (
     <CommandPrimitive.Item
       className={cn(
-        "flex h-11 cursor-pointer items-center gap-3 rounded-sm border border-transparent px-3 text-ui font-normal text-ink select-none data-[selected=true]:border-sky-line data-[selected=true]:bg-sky-soft data-[selected=true]:text-sky-text [&_svg]:size-[18px] [&_svg]:text-ink-muted data-[selected=true]:[&_svg]:text-sky-text",
+        "flex h-11 cursor-pointer items-center gap-3 rounded-sm border border-transparent px-3 text-ui font-normal text-ink-muted select-none transition-colors duration-(--dur-quick) ease-out data-[selected=true]:bg-mist-strong data-[selected=true]:text-ink [&_svg]:size-[18px] [&_svg]:text-ink-faint data-[selected=true]:[&_svg]:text-ink",
         className,
       )}
       {...props}

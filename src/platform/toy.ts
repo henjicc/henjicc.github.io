@@ -325,6 +325,9 @@ export function createToyPlatform(): Platform {
       }
       return "failed";
     },
+    async readClipboardImages() {
+      return { kind: "unsupported" };
+    },
     async shareImage(canvas) {
       const t = sdk();
       if (!t || !(await supports("sharePicture"))) throw new Error("这里分享不了图片，先保存到相册再发");

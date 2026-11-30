@@ -31,7 +31,8 @@ async function openSettings(page: Page, isMobile: boolean) {
 test("加文字和图片水印，单张导出 PNG，多张打包成 ZIP", async ({ page, isMobile }) => {
   await page.goto("/tools/watermark/");
   await expect(page.getByRole("button", { name: "打开图片" })).toBeEnabled();
-  await expect(page.getByRole("img", { name: "预览：示例图" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "粘贴图片" })).toBeEnabled();
+  await expect(page.getByRole("img", { name: "预览：示例图" })).toHaveCount(0);
 
   await page.locator("input[type=file][multiple]").setInputFiles([await syntheticPng(page, "蓝色.png", 640, 400, 210), await syntheticPng(page, "橙色.png", 300, 500, 30)]);
   await expect(page.getByRole("img", { name: "预览：橙色.png" })).toBeVisible();

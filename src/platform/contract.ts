@@ -5,6 +5,12 @@ export type SaveImageResult = "saved" | "downloaded" | "shown";
 export type SaveFileResult = SaveImageResult | "unsupported";
 /** copied：已进剪贴板；selected：复制不了，已选中给的元素让用户长按复制；failed：复制不了也没有可选中的元素。 */
 export type CopyResult = "copied" | "selected" | "failed";
+/** 主动读取剪贴板图片的结果：files 为读取到的图片；empty 表示没有图片；denied 为权限被拒；unsupported 为环境不支持。 */
+export type ClipboardImagesResult =
+  | { kind: "ok"; files: File[] }
+  | { kind: "empty" }
+  | { kind: "denied" }
+  | { kind: "unsupported" };
 
 /** 值都是能 JSON 序列化的数据。 */
 export interface KeyValueStore {
@@ -33,6 +39,8 @@ export interface Platform {
   saveFile(blob: Blob, filename: string): Promise<SaveFileResult>;
   /** TOY 里剪贴板接口被拒，按 execCommand → 选中 source 的顺序退回。 */
   copyText(text: string, source?: HTMLElement | null): Promise<CopyResult>;
+  /** 主动读取剪贴板里的图片。TOY 剪贴板接口被拒，直接返回 unsupported。 */
+  readClipboardImages(): Promise<ClipboardImagesResult>;
   /** 只有 TOY 有：分享图片本身（≤2MB）。 */
   shareImage?(canvas: HTMLCanvasElement): Promise<void>;
   storage: {

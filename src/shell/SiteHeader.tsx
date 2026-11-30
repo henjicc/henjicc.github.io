@@ -3,13 +3,12 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { Link, NavLink } from "react-router";
 import { site } from "~/content/site";
 import type { ToolEntry } from "~/tools/types";
-import { Button } from "~/ui/button";
 import { IconButton } from "~/ui/icon-button";
 import { cn } from "~/ui/lib/utils";
 import { Logo } from "~/ui/logo";
 import { isToy, toolsHome } from "./env";
+import { useHydrated } from "./media";
 import { sitePages } from "./nav";
-import { preloadPalette, setPaletteOpen } from "./palette";
 
 export type HeaderMode = "scene" | "bar" | "solid";
 
@@ -33,6 +32,7 @@ export function useSceneHeaderMode(scene: boolean): HeaderMode {
 }
 
 const MobileMenuDialog = lazy(() => import("./MobileMenu"));
+const ToolSwitcher = lazy(() => import("./ToolSwitcher"));
 
 function MobileMenu({ scene }: { scene: boolean }) {
   const [open, setOpen] = useState(false);
@@ -60,7 +60,14 @@ function MobileMenu({ scene }: { scene: boolean }) {
 
 export function SiteHeader({ mode, tool, className }: { mode: HeaderMode; tool?: ToolEntry | null; className?: string }) {
   const scene = mode === "scene";
+  const hydrated = useHydrated();
   const nav = isToy ? [] : sitePages.filter((p) => p.inNav);
+  const switcherFallback = (
+    <span className="inline-flex h-8 items-center gap-1 rounded-sm px-2.5 text-caption font-bold text-ink-muted">
+      <span>切换工具</span>
+      <ChevronDown aria-hidden className="size-3.5" />
+    </span>
+  );
   return (
     // 工具全屏时整页（html）进入全屏，轻提示和弹窗才能显示出来；顶栏在全屏里收起
     <header className={cn("sticky top-0 z-30 [:root:fullscreen_&]:hidden", className)}>
@@ -104,10 +111,13 @@ export function SiteHeader({ mode, tool, className }: { mode: HeaderMode; tool?:
               <span>{tool.name}</span>
             </b>
             {toolsHome ? (
-              <Button variant="ghost" size="sm" onClick={() => setPaletteOpen(true)} onPointerEnter={() => void preloadPalette()}>
-                切换工具
-                <ChevronDown aria-hidden />
-              </Button>
+              hydrated ? (
+                <Suspense fallback={switcherFallback}>
+                  <ToolSwitcher currentId={tool.id} />
+                </Suspense>
+              ) : (
+                switcherFallback
+              )
             ) : null}
           </div>
         ) : null}

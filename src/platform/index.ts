@@ -7,5 +7,5 @@ export const platform: Platform = __PLATFORM__ === "toy" ? createToyPlatform() :
 
 // localKey：storage.local 在 localStorage 里用的键，两个平台相同；工具在 storage 事件里靠它认出自己的那一项
 export { biliUrl, localKey } from "./browser";
-export type { BiliTarget, CopyResult, KeyValueStore, Platform, SaveFileResult, SaveImageResult } from "./contract";
+export type { BiliTarget, ClipboardImagesResult, CopyResult, KeyValueStore, Platform, SaveFileResult, SaveImageResult } from "./contract";
 export { setImagePresenter } from "./present";

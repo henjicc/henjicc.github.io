@@ -1,4 +1,4 @@
-import { Download, FolderOpen, ImagePlus } from "lucide-react";
+import { Download, ImagePlus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { platform } from "~/platform";
 import { useIsMobile } from "~/shell/media";
@@ -7,7 +7,6 @@ import { ToolShell } from "~/shell/tool/ToolShell";
 import { Button } from "~/ui/button";
 import { IconButton } from "~/ui/icon-button";
 import { toast } from "~/ui/sonner";
-import { Tag } from "~/ui/tag";
 import { addFiles, factoryReset, isFactoryApp, resetToDefaults, targets, toggleSelectAll } from "./actions";
 import { Controls } from "./Controls";
 import { exportImages, missingMark, type ExportOutcome } from "./exporter";
@@ -36,6 +35,21 @@ async function openFiles(files: readonly File[]) {
   }
   const r = await addFiles(images);
   if (r.failed.length) toast.error(r.failed.length === 1 ? `这张图打不开：${r.failed[0]}，换一张试试` : `有 ${r.failed.length} 张图打不开，换成 JPG 或 PNG 再试`);
+}
+
+async function pasteFromClipboard() {
+  const result = await platform.readClipboardImages();
+  if (result.kind === "ok") {
+    await openFiles(result.files);
+    return;
+  }
+  if (result.kind === "denied") {
+    toast.error("需要允许读取剪贴板，或直接按 Ctrl+V 粘贴");
+  } else if (result.kind === "unsupported") {
+    toast("可直接按 Ctrl+V 粘贴剪贴板里的图片");
+  } else {
+    toast("剪贴板里没有图片");
+  }
 }
 
 /** 当前要导出哪几张：选择或当前图变了，之前没存上的那批就不再算数。 */
@@ -183,7 +197,7 @@ export default function Watermark() {
 
   const exportLabel = toy ? (count > 1 ? `存 ${count} 张到相册` : "存到相册") : count > 1 ? `导出 ${count} 张` : "导出图片";
   const primary = !images.length
-    ? { label: "打开图片", icon: FolderOpen, onClick: () => fileInput.current?.click() }
+    ? { label: exportLabel, icon: Download, onClick: () => {}, disabled: true }
     : progress
       ? { label: toy ? `已存 ${progress.done}/${progress.total}` : `正在导出 ${progress.done}/${progress.total}`, icon: Download, onClick: () => {}, disabled: true }
       : retryItems.length
@@ -210,7 +224,16 @@ export default function Watermark() {
         dragOver={dragOver}
         controls={<Controls settings={settings} />}
         summary={summarize(settings, mark?.name, images.length)}
-        stage={<Stage item={current} settings={settings} unit={unit} mark={mark} />}
+        stage={
+          <Stage
+            item={current}
+            settings={settings}
+            unit={unit}
+            mark={mark}
+            onOpen={() => fileInput.current?.click()}
+            onPaste={() => void pasteFromClipboard()}
+          />
+        }
         status={
           current ? (
             <>
@@ -221,12 +244,7 @@ export default function Watermark() {
               <span>{formatBytes(current.size)}</span>
               {images.length > 1 ? <span>共 {images.length} 张</span> : null}
             </>
-          ) : (
-            <>
-              <Tag>示例图</Tag>
-              <span>1600 × 1000</span>
-            </>
-          )
+          ) : null
         }
         actions={addButton}
         primary={primary}

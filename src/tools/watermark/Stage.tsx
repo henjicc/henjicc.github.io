@@ -1,19 +1,17 @@
-import { Check } from "lucide-react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Check, ClipboardPaste, FolderOpen } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useIsMobile } from "~/shell/media";
 import { Button } from "~/ui/button";
 import { cn } from "~/ui/lib/utils";
-import { Tag } from "~/ui/tag";
 import { clickImage, enterSelectMode, exitSelectMode, removeImages, syncToSelected, targets, toggleSelectAll } from "./actions";
 import { fitPixels } from "./logic/output";
 import type { Mark } from "./logic/presets";
 import type { MarkSettings, SizeUnit } from "./logic/settings";
-import { decodeAt, drawSample, loadMark, PREVIEW_MAX_SIDE } from "./image";
+import { decodeAt, loadMark, PREVIEW_MAX_SIDE } from "./image";
 import { drawWatermarked, planFor } from "./render";
 import { useSession, type ImageItem } from "./store";
 import { toast } from "~/ui/sonner";
 
-const SAMPLE_SIZE = { width: 1600, height: 1000 };
 const LONG_PRESS_MS = 500;
 
 type Decoded = { source: CanvasImageSource; release: () => void };
@@ -55,18 +53,16 @@ function useBoxSize() {
 }
 
 /** 预览：画布按舞台大小和屏幕像素比开，用和导出同一个绘制方案、按比例缩小着画。 */
-function Preview({ item, settings, unit, mark, sampleTag }: { item: ImageItem | null; settings: MarkSettings; unit: SizeUnit; mark: Mark | undefined; sampleTag: boolean }) {
+function Preview({ item, settings, unit, mark }: { item: ImageItem; settings: MarkSettings; unit: SizeUnit; mark: Mark | undefined }) {
   const [box, boxSize] = useBoxSize();
   const canvas = useRef<HTMLCanvasElement>(null);
-  const sample = useMemo(() => (typeof document === "undefined" ? null : drawSample()), []);
-  const [source, setSource] = useState<{ id: string | null; image: CanvasImageSource } | null>(null);
+  const [source, setSource] = useState<{ id: string; image: CanvasImageSource } | null>(null);
   const [markImage, setMarkImage] = useState<{ id: string; image: HTMLImageElement } | null>(null);
-  const original = item ?? SAMPLE_SIZE;
 
   const loadedId = source?.id;
   useEffect(() => {
     // 改设置时 item 会换成新对象，但图没变，不用重新取
-    if (!item || loadedId === item.id) return;
+    if (loadedId === item.id) return;
     let live = true;
     previewSource(item).then(
       (d) => live && setSource({ id: item.id, image: d.source }),
@@ -87,10 +83,10 @@ function Preview({ item, settings, unit, mark, sampleTag }: { item: ImageItem | 
     };
   }, [mark, markId]);
 
-  const image = item ? (source?.id === item.id ? source.image : null) : sample;
-  const k = boxSize.width && boxSize.height ? Math.min(boxSize.width / original.width, boxSize.height / original.height) : 0;
-  const cssW = Math.floor(original.width * k);
-  const cssH = Math.floor(original.height * k);
+  const image = source?.id === item.id ? source.image : null;
+  const k = boxSize.width && boxSize.height ? Math.min(boxSize.width / item.width, boxSize.height / item.height) : 0;
+  const cssW = Math.floor(item.width * k);
+  const cssH = Math.floor(item.height * k);
 
   useEffect(() => {
     const c = canvas.current;
@@ -104,17 +100,16 @@ function Preview({ item, settings, unit, mark, sampleTag }: { item: ImageItem | 
       }
       const ctx = c.getContext("2d");
       if (!ctx) return;
-      const plan = planFor(settings, original, unit, settings.type === "image" ? mark : undefined);
-      drawWatermarked(ctx, image, plan, px.width / original.width, markImage && markImage.id === markId ? markImage.image : null);
+      const plan = planFor(settings, item, unit, settings.type === "image" ? mark : undefined);
+      drawWatermarked(ctx, image, plan, px.width / item.width, markImage && markImage.id === markId ? markImage.image : null);
     });
     return () => cancelAnimationFrame(frame);
-  }, [image, cssW, cssH, settings, unit, mark, markImage, markId, original]);
+  }, [image, cssW, cssH, settings, unit, mark, markImage, markId, item]);
 
   return (
     <div ref={box} className="relative grid min-h-0 min-w-0 flex-1 place-items-center">
       <div className={cn("relative", !image && "invisible")} style={{ width: cssW || undefined, height: cssH || undefined }}>
-        <canvas ref={canvas} role="img" aria-label={item ? `预览：${item.name}` : "预览：示例图"} className="block size-full rounded-sm shadow-float ring-1 ring-line" />
-        {sampleTag && !item ? <Tag className="absolute top-2 left-2">示例图</Tag> : null}
+        <canvas ref={canvas} role="img" aria-label={`预览：${item.name}`} className="block size-full rounded-sm shadow-float ring-1 ring-line" />
       </div>
     </div>
   );
@@ -212,13 +207,39 @@ function Thumbs() {
   );
 }
 
-export function Stage({ item, settings, unit, mark }: { item: ImageItem | null; settings: MarkSettings; unit: SizeUnit; mark: Mark | undefined }) {
-  const mobile = useIsMobile();
+export function Stage({
+  item,
+  settings,
+  unit,
+  mark,
+  onOpen,
+  onPaste,
+}: {
+  item: ImageItem | null;
+  settings: MarkSettings;
+  unit: SizeUnit;
+  mark: Mark | undefined;
+  onOpen: () => void;
+  onPaste: () => void;
+}) {
   const hasImages = useSession((s) => s.images.length > 0);
+  if (!item) {
+    return (
+      <div className="flex flex-wrap items-center justify-center gap-3">
+        <Button variant="primary" size="lg" onClick={onOpen}>
+          <FolderOpen aria-hidden />
+          打开图片
+        </Button>
+        <Button variant="ghost" size="lg" className="text-ink hover:not-disabled:bg-mist-strong" onClick={onPaste}>
+          <ClipboardPaste aria-hidden />
+          粘贴图片
+        </Button>
+      </div>
+    );
+  }
   return (
     <div className="relative flex size-full min-h-0 flex-col gap-4">
-      {/* 桌面的操作栏里已经标了“示例图”，手机没有操作栏，标在图上 */}
-      <Preview item={item} settings={settings} unit={unit} mark={mark} sampleTag={mobile} />
+      <Preview item={item} settings={settings} unit={unit} mark={mark} />
       {hasImages ? <Thumbs /> : null}
     </div>
   );

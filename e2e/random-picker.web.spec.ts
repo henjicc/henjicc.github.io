@@ -51,12 +51,17 @@ function syntheticXlsxBuffer(): Buffer {
   return Buffer.from(bytes);
 }
 
-test("支持多工作表 Excel 导入解析、导入旁生成号码浮层与多种 WebGPU 特效切换", async ({ page, isMobile }) => {
+test("支持多工作表 Excel 导入解析、导入旁生成号码浮层、单行大字与礼花动效切换", async ({ page, isMobile }) => {
   test.skip(isMobile, "按桌面完整工作台核对");
   await page.goto("/tools/random-picker/");
   await expect(page.getByRole("button", { name: "开始抽取" })).toBeVisible();
   await expect(page.getByRole("button", { name: "全屏" })).toBeVisible();
   await expect(page.getByText("处理都在你的浏览器里，文件不会上传")).toHaveCount(0);
+
+  // 「准备好了」始终单行显示，不折成两行
+  const heroBox = await page.getByText("准备好了").boundingBox();
+  expect(heroBox).not.toBeNull();
+  expect(heroBox!.width).toBeGreaterThan(heroBox!.height * 2.2);
 
   // 1. 导入多工作表 Excel：自动识别姓名列、支持切工作表与导入
   await page.locator("input[type=file]").setInputFiles({
@@ -82,10 +87,9 @@ test("支持多工作表 Excel 导入解析、导入旁生成号码浮层与多�
   await popover.getByRole("button", { name: "替换名单" }).click();
   await expect(page.locator("#picker-names")).toHaveValue("A-1\nA-2\nA-3\nA-4\nA-5");
 
-  // 3. 切换 WebGPU 特效并抽取一次
-  await page.getByRole("tab", { name: "特效" }).click();
-  await page.getByRole("radio", { name: /赛博曲速/ }).click();
-  await expect(page.getByRole("radio", { name: /赛博曲速/ })).toHaveAttribute("aria-checked", "true");
+  // 3. 设置页查看礼花动效开关并抽取一次
+  await page.getByRole("tab", { name: "设置" }).click();
+  await expect(page.getByRole("switch", { name: "礼花与加速动效" })).toBeChecked();
   await page.getByRole("button", { name: "开始抽取" }).click();
   await page.getByRole("button", { name: "停下" }).click();
   await expect(page.getByLabel("已抽到").getByText(/^A-[1-5]$/)).toHaveCount(1);

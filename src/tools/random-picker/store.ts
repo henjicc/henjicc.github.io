@@ -2,7 +2,6 @@ import { create } from "zustand";
 import { persist, type PersistStorage } from "zustand/middleware";
 import { platform } from "~/platform";
 import { toolStorage } from "~/shell/tool/persist";
-import { isEffectId, type EffectId } from "./gpu-fx";
 import { LEGACY_KEY, legacyNamesText } from "./logic/legacy";
 import meta from "./meta";
 
@@ -13,8 +12,7 @@ export const DEFAULT_SETTINGS = {
   noRepeat: true,
   intervalMs: 70,
   fontScale: 100,
-  effect: "orbital" as EffectId,
-  drumView: true,
+  fxEnabled: true,
 };
 export type Settings = typeof DEFAULT_SETTINGS;
 
@@ -22,7 +20,7 @@ export type Settings = typeof DEFAULT_SETTINGS;
 export const useSettings = create<Settings>()(
   persist(() => ({ ...DEFAULT_SETTINGS }), {
     name: "settings",
-    version: 2,
+    version: 3,
     storage: toolStorage<Settings>(meta.id, "settings"),
     merge: (persisted, current) => {
       const p = (persisted ?? {}) as Partial<Settings>;
@@ -31,8 +29,7 @@ export const useSettings = create<Settings>()(
         noRepeat: typeof p.noRepeat === "boolean" ? p.noRepeat : current.noRepeat,
         intervalMs: typeof p.intervalMs === "number" && Number.isFinite(p.intervalMs) ? Math.min(150, Math.max(30, p.intervalMs)) : current.intervalMs,
         fontScale: typeof p.fontScale === "number" && Number.isFinite(p.fontScale) ? Math.min(200, Math.max(50, p.fontScale)) : current.fontScale,
-        effect: isEffectId(p.effect) ? p.effect : current.effect,
-        drumView: typeof p.drumView === "boolean" ? p.drumView : current.drumView,
+        fxEnabled: typeof p.fxEnabled === "boolean" ? p.fxEnabled : current.fxEnabled,
       };
     },
   }),

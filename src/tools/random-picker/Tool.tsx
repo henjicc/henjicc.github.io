@@ -16,29 +16,31 @@ const FILE_LIMIT = 5 * 1024 * 1024;
 
 export default function RandomPicker() {
   const ready = useStoresHydrated(persistedStores);
-  const { noRepeat, intervalMs, fontScale, effect, drumView } = useSettings();
+  const { noRepeat, intervalMs, fontScale, fxEnabled } = useSettings();
   const { namesText, picked } = useSession();
-  const [rolling, setRolling] = useState<string | null>(null);
-  const [neighbors, setNeighbors] = useState<[string | null, string | null]>([null, null]);
+  const [switching, setSwitching] = useState<string | null>(null);
   const [revealKey, setRevealKey] = useState(0);
   const [dragOver, setDragOver] = useState(false);
   const [pendingImport, setPendingImport] = useState<ParsedSource | null>(null);
-  const timer = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const names = useMemo(() => parseNames(namesText), [namesText]);
   const pool = useMemo(() => remainingPool(names, picked, noRepeat), [names, picked, noRepeat]);
-  const running = rolling !== null;
+  const running = switching !== null;
 
-  // 滚动的定时器每一帧读最新的池子：滚动途中改了名单或规则也不会抽到已经不该抽的人
   const poolRef = useRef(pool);
   useEffect(() => {
     poolRef.current = pool;
   }, [pool]);
 
-  // 尽早预热 WebGPU 管线，打开即享受 60-120fps 特效
+  const intervalRef = useRef(intervalMs);
+  useEffect(() => {
+    intervalRef.current = intervalMs;
+  }, [intervalMs]);
+
   useEffect(() => {
     void warmUpFxGpu();
-    return () => clearInterval(timer.current);
+    return () => clearTimeout(timer.current);
   }, []);
 
   function setPicked(next: string[]) {
@@ -52,27 +54,27 @@ export default function RandomPicker() {
       else toast.warning("名单里的人都抽过了", { action: { label: "重新开始", onClick: () => setPicked([]) } });
       return;
     }
+    const startedAt = performance.now();
     let shown = nextRollingName(pool, undefined);
-    setRolling(shown ?? "");
-    setNeighbors([nextRollingName(pool, shown) ?? null, nextRollingName(pool, shown) ?? null]);
-    timer.current = setInterval(() => {
-      const p = poolRef.current;
-      const prev = shown;
-      shown = nextRollingName(p, shown);
-      setRolling(shown ?? "");
-      if (p.length > 2) {
-        const nextHint = nextRollingName(p, shown);
-        setNeighbors([prev ?? null, nextHint ?? null]);
-      } else {
-        setNeighbors([null, null]);
-      }
-    }, intervalMs);
+    setSwitching(shown ?? "");
+
+    // 随机切换带平滑加速感：起步略稳，1.1 秒内自然提速到极速，和背景流光丝同频加速
+    const tick = () => {
+      const elapsed = Math.min(1, (performance.now() - startedAt) / 1100);
+      const base = intervalRef.current;
+      const delay = Math.max(24, Math.round(base * (1.42 - 0.72 * elapsed * elapsed)));
+      timer.current = setTimeout(() => {
+        shown = nextRollingName(poolRef.current, shown);
+        setSwitching(shown ?? "");
+        tick();
+      }, delay);
+    };
+    tick();
   }
 
   function stop() {
-    clearInterval(timer.current);
-    setRolling(null);
-    setNeighbors([null, null]);
+    clearTimeout(timer.current);
+    setSwitching(null);
     const winner = pickOne(poolRef.current);
     if (winner === undefined) return;
     setPicked([...useSession.getState().picked, winner]);
@@ -140,15 +142,11 @@ export default function RandomPicker() {
   }, [handleImportFile]);
 
   const last = picked.length - 1;
-  const display = rolling ?? picked[last] ?? (names.length ? "准备好了" : "还没有名单");
-  // 字号按名单里最长的名字算，滚动时不会忽大忽小；跟着舞台大小走，全屏时自动变大
-  const longest = Math.min(12, Math.max(4, ...names.map((n) => n.length)));
-  const fontSize = `calc(min(${(64 / longest).toFixed(2)}cqw, 18cqh) * ${fontScale / 100})`;
+  const display = switching ?? picked[last] ?? (names.length ? "准备好了" : "还没有名单");
 
   function resetSettings() {
-    clearInterval(timer.current);
-    setRolling(null);
-    setNeighbors([null, null]);
+    clearTimeout(timer.current);
+    setSwitching(null);
     useSettings.setState({ ...DEFAULT_SETTINGS });
     toast("已恢复默认");
   }
@@ -179,13 +177,11 @@ export default function RandomPicker() {
         stage={({ fullscreen, toggleFullscreen }) => (
           <PickerStage
             display={display}
-            neighbors={neighbors}
             picked={picked}
-            fontSize={fontSize}
+            fontScale={fontScale}
             running={running}
             revealKey={revealKey}
-            effect={effect}
-            drumView={drumView}
+            fxEnabled={fxEnabled}
             fullscreen={fullscreen}
             onToggleFullscreen={toggleFullscreen}
             onToggleRun={running ? stop : start}

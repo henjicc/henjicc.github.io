@@ -4,12 +4,12 @@ import { useIsMobile } from "~/shell/media";
 import { Button } from "~/ui/button";
 import { IconButton } from "~/ui/icon-button";
 import { cn } from "~/ui/lib/utils";
-import { isFxGpuReadySync, mountCanvas2dFx, mountGpuFx, warmUpFxGpu, type EffectId, type FxController } from "./gpu-fx";
+import { isFxGpuReadySync, mountCanvas2dFx, mountGpuFx, warmUpFxGpu, type FxController } from "./gpu-fx";
 
 type FxRendererMode = "pending" | "webgpu" | "2d";
 
-/** 全出血铺满舞台的 WebGPU 特效背景层（设备不可用或丢失时自动回退 Canvas 2D）。 */
-function FxBackdrop({ effect, running, revealKey }: { effect: EffectId; running: boolean; revealKey: number }) {
+/** 全出血铺满舞台的 WebGPU 礼花与加速动效层（静止时 0% GPU 休眠，不可用时无缝回退 Canvas 2D）。 */
+function FxBackdrop({ enabled, running, revealKey }: { enabled: boolean; running: boolean; revealKey: number }) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const ctrlRef = useRef<FxController | null>(null);
@@ -40,19 +40,19 @@ function FxBackdrop({ effect, running, revealKey }: { effect: EffectId; running:
     c.width = w;
     c.height = h;
 
-    const ctrl = mode === "webgpu" ? mountGpuFx(c, effect, () => setMode("2d")) : mountCanvas2dFx(c, effect);
+    const ctrl = mode === "webgpu" ? mountGpuFx(c, enabled, () => setMode("2d")) : mountCanvas2dFx(c, enabled);
     if (!ctrl) {
       setMode("2d");
       return;
     }
     ctrlRef.current = ctrl;
-    ctrl.resize(w, h);
+    ctrl.resize(w, h, dpr);
     ctrl.setRunning(running);
 
     const ro = new ResizeObserver(([entry]) => {
       const r = entry!.contentRect;
       const curDpr = Math.min(2, window.devicePixelRatio || 1);
-      ctrl.resize(r.width * curDpr, r.height * curDpr);
+      ctrl.resize(r.width * curDpr, r.height * curDpr, curDpr);
     });
     ro.observe(wrap);
 
@@ -61,13 +61,13 @@ function FxBackdrop({ effect, running, revealKey }: { effect: EffectId; running:
       ctrl.dispose();
       ctrlRef.current = null;
     };
-    // effect/running 的后续变更通过轻量 setter 同步，不重建交换链
+    // enabled/running 通过 setter 轻量同步，不重建交换链
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode]);
 
   useEffect(() => {
-    ctrlRef.current?.setEffect(effect);
-  }, [effect]);
+    ctrlRef.current?.setEnabled(enabled);
+  }, [enabled]);
 
   useEffect(() => {
     ctrlRef.current?.setRunning(running);
@@ -84,28 +84,34 @@ function FxBackdrop({ effect, running, revealKey }: { effect: EffectId; running:
   );
 }
 
+/** 估算字符串的中文等宽字符数（汉字记 1，ASCII/数字记 0.6），确保单行大字按实际宽度铺开绝不莫名换行。 */
+function visualChars(text: string): number {
+  let n = 0;
+  for (const ch of text) n += /[\u2e80-\uffff]/.test(ch) ? 1 : 0.6;
+  return Math.max(1, n);
+}
+
+// 优先使用带真正粗体的无衬线黑体，避免 Windows 装了单字重字体时被降回细体
+const HERO_FONT = '"PingFang SC", "Microsoft YaHei", "Source Han Sans SC", "Noto Sans SC", sans-serif';
+
 export function PickerStage({
   display,
-  neighbors,
   picked,
-  fontSize,
+  fontScale,
   running,
   revealKey,
-  effect,
-  drumView,
+  fxEnabled,
   fullscreen,
   onToggleFullscreen,
   onToggleRun,
   onClearPicked,
 }: {
   display: string;
-  neighbors: [string | null, string | null];
   picked: string[];
-  fontSize: string;
+  fontScale: number;
   running: boolean;
   revealKey: number;
-  effect: EffectId;
-  drumView: boolean;
+  fxEnabled: boolean;
   fullscreen: boolean;
   onToggleFullscreen: () => void;
   onToggleRun: () => void;
@@ -115,56 +121,45 @@ export function PickerStage({
   const last = picked.length - 1;
   const PrimaryIcon = running ? Square : Shuffle;
 
+  // 按当前展示字数与画布尺寸精确计算字号，并锁死最大宽不超过 86cqw，确保 12 字以内永远单行舒展不换行
+  const chars = visualChars(display);
+  const singleLine = chars <= 12;
+  const safeWidthCqw = (84 / Math.max(2.6, chars)).toFixed(2);
+  const baseCqw = (68 / Math.max(3.6, chars)).toFixed(2);
+  const fontSize = singleLine
+    ? `min(calc(min(${baseCqw}cqw, 22cqh) * ${fontScale / 100}), ${safeWidthCqw}cqw)`
+    : `calc(min(${(88 / Math.min(18, chars)).toFixed(2)}cqw, 16cqh) * ${fontScale / 100})`;
+
   return (
     <div className="relative grid size-full min-h-0 place-items-center overflow-hidden [container-type:size]">
-      {/* WebGPU 满屏实时特效层 */}
-      <FxBackdrop effect={effect} running={running} revealKey={revealKey} />
+      {/* WebGPU 满屏礼花与加速流光层 */}
+      <FxBackdrop enabled={fxEnabled} running={running} revealKey={revealKey} />
 
-      {/* 剧场主体内容：居中大字滚筒焦点带 + 右侧居中主按钮与全屏按钮 + 极简已抽列表 */}
-      <div className="relative z-1 grid w-full max-w-[760px] content-center justify-items-center gap-8 px-6 text-center">
+      {/* 纯净无框居中剧场：撑满整屏宽度，去掉上下横线，特粗大字居中悬浮 */}
+      <div className="relative z-1 grid w-full content-center justify-items-center gap-10 px-6 text-center md:px-14">
         <div
+          key={running ? "switching" : revealKey}
+          aria-live={running ? "off" : "polite"}
+          style={{
+            fontSize,
+            fontFamily: HERO_FONT,
+            // 在 Windows 微软雅黑 700 基础上做极细微描边增厚，呈现大屏发布会级厚重黑体质感
+            WebkitTextStroke: "0.022em currentColor",
+            paintOrder: "stroke fill",
+          }}
           className={cn(
-            "relative grid w-full place-items-center border-y py-8 transition-colors duration-(--dur-base) ease-out",
-            running ? "border-ink/35" : revealKey > 0 ? "border-ink/45" : "border-line-strong",
+            "max-w-full leading-[1.12] font-black tracking-[0.04em] text-ink select-none",
+            singleLine ? "whitespace-nowrap" : "text-balance break-words",
+            !running && revealKey > 0 && "animate-winner-pop",
           )}
         >
-          {/* 滚动时的上下滚筒候选景深 */}
-          {drumView && running && neighbors[0] ? (
-            <span
-              aria-hidden
-              className="pointer-events-none mb-2 max-w-full truncate text-[clamp(14px,2.2cqw,24px)] font-bold tracking-[0.06em] text-ink-faint/45 blur-[0.6px] select-none"
-            >
-              {neighbors[0]}
-            </span>
-          ) : null}
-
-          <div
-            key={running ? "rolling" : revealKey}
-            aria-live={running ? "off" : "polite"}
-            style={{ fontSize }}
-            className={cn(
-              "max-w-full leading-[1.08] font-bold tracking-[0.05em] break-words transition-[opacity,color,scale] duration-(--dur-quick) ease-out",
-              running ? "scale-[0.98] text-ink/90" : "scale-100 text-ink",
-              !running && revealKey > 0 && "animate-mist-in drop-shadow-[0_0_24px_rgba(244,244,245,0.28)]",
-            )}
-          >
-            {display}
-          </div>
-
-          {drumView && running && neighbors[1] ? (
-            <span
-              aria-hidden
-              className="pointer-events-none mt-2 max-w-full truncate text-[clamp(14px,2.2cqw,24px)] font-bold tracking-[0.06em] text-ink-faint/45 blur-[0.6px] select-none"
-            >
-              {neighbors[1]}
-            </span>
-          ) : null}
+          {display}
         </div>
 
-        {/* 桌面端居中核心操作区：开始抽取/停下 + 紧邻真全屏按钮 */}
+        {/* 桌面端右侧舞台居中操作区：开始抽取/停下 + 紧邻真全屏按钮 */}
         {!mobile ? (
           <div className="flex items-center justify-center gap-3">
-            <Button variant="primary" size="lg" className="min-w-40 shadow-[0_12px_36px_-10px_rgba(0,0,0,0.7)]" onClick={onToggleRun}>
+            <Button variant="primary" size="lg" className="min-w-40 shadow-[0_12px_36px_-10px_rgba(0,0,0,0.72)]" onClick={onToggleRun}>
               <PrimaryIcon aria-hidden />
               {running ? "停下" : "开始抽取"}
             </Button>
@@ -179,7 +174,7 @@ export function PickerStage({
         ) : null}
 
         {/* 已抽到历史名单（极简居中，桌面附轻巧清空按钮） */}
-        <div className="flex min-h-[30px] max-w-[640px] flex-wrap items-center justify-center gap-x-5 gap-y-2">
+        <div className="flex min-h-[30px] max-w-[780px] flex-wrap items-center justify-center gap-x-5 gap-y-2">
           <div aria-label="已抽到" className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
             {picked.map((n, i) => (
               <span

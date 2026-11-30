@@ -1,21 +1,23 @@
-// 随机抽取舞台 WebGPU 特效引擎：直出可见 <canvas> 交换链，提供 5 套高性能特效（含 2400 颗 GPU Instanced 物理粒子与多套 WGSL 着色器）。
-// 不支持 WebGPU 或设备丢失时无感回退到视觉等价的 Canvas 2D 渲染，绝不白屏或报错。
+// 随机抽取舞台动效引擎（WebGPU 直出交换链 + Canvas 2D 同源物理回退）：
+// - 待机态：0% GPU 静止（纯黑暗房，零干扰、零耗电）
+// - 抽取中：纤细锐利的 3D 径向加速流光丝，随时间平滑提速营造真实加速冲刺感
+// - 揭晓瞬间：流光急刹，双侧礼花炮 + 中心星火引爆 500 片真实 3D 翻滚金属箔礼花（空气阻力 + 摇摆飘落 + 镜面高光闪烁）
 
-export type EffectId = "orbital" | "aurora" | "warp" | "singularity" | "minimal";
+const MAX_INSTANCES = 768;
+const STREAK_COUNT = 136;
+const CONFETTI_PER_CANNON = 140;
+const CENTER_CHIPS = 68;
+const SPARK_COUNT = 136;
 
-export const EFFECTS: readonly { id: EffectId; name: string; desc: string }[] = [
-  { id: "orbital", name: "星环粒子", desc: "2400 颗引力轨道粒子，蓄力加速与中奖星尘冲击波" },
-  { id: "aurora", name: "光幕流场", desc: "液态银蓝丝绸光场，揭晓瞬间横扫光刃" },
-  { id: "warp", name: "赛博曲速", desc: "3D 透视网格与超光速星线，急刹锁定波纹" },
-  { id: "singularity", name: "黑洞引力", desc: "吸积盘光子环高速旋涡与耀斑爆发" },
-  { id: "minimal", name: "极简静雾", desc: "克制柔和的暗房聚光呼吸，适合严肃点名" },
-] as const;
-
-export function isEffectId(v: unknown): v is EffectId {
-  return typeof v === "string" && EFFECTS.some((e) => e.id === v);
-}
-
-const PARTICLE_COUNT = 2400;
+// 奢华暗房金属礼花配色（香槟金 / 暖白金 / 铂金银 / 冰川天蓝 / 玫瑰箔）
+const PALETTE: readonly [number, number, number][] = [
+  [0.96, 0.81, 0.48], // 香槟金
+  [0.99, 0.92, 0.72], // 暖白金
+  [0.96, 0.97, 0.99], // 铂金银
+  [0.75, 0.79, 0.84], // 拉丝银
+  [0.24, 0.76, 1.0], // 冰川天蓝（品牌点缀）
+  [0.97, 0.67, 0.73], // 玫瑰金箔
+];
 
 type GpuLike = {
   requestAdapter(): Promise<GpuAdapterLike | null>;
@@ -30,7 +32,7 @@ type GpuDeviceLike = {
   createBindGroup(desc: unknown): unknown;
   createCommandEncoder(): GpuEncoderLike;
   queue: {
-    writeBuffer(buf: GpuBufferLike, offset: number, data: ArrayBufferView): void;
+    writeBuffer(buf: GpuBufferLike, offset: number, data: ArrayBufferView, dataOffset?: number, size?: number): void;
     submit(cmds: unknown[]): void;
   };
 };
@@ -50,348 +52,159 @@ type GpuCanvasContextLike = {
   getCurrentTexture(): { createView(): unknown };
 };
 
-// 全屏背景着色器（统一处理 5 种特效底场 + 中奖冲击波/光刃）
-const BG_WGSL = /* wgsl */ `
+// 单一高效 Instanced 着色器：一次 draw call 渲染全部 3D 金属箔礼花、菱形箔片、星火与锐利加速流光丝
+// 每实例 12 个 float（48 bytes）：
+//   i0 = (cxPx, cyPx, halfWPx, halfHPx)
+//   i1 = (rotRad, shape, glint, alpha)    // shape: 0=金属丝带矩形, 1=菱形箔片, 2=锐利流光丝, 3=冷焰火微粒
+//   i2 = (r, g, b, shade)                 // shade: 背面略暗、正面镜面提亮
+const INSTANCED_WGSL = /* wgsl */ `
 struct Uniforms {
   res: vec2f,
-  time: f32,
-  phase: f32,
-  energy: f32,
-  burst: f32,
-  mode: u32,
-  pad: u32,
+  pad: vec2f,
 };
 
 @group(0) @binding(0) var<uniform> u: Uniforms;
 
-struct VsOut {
-  @builtin(position) pos: vec4f,
-};
-
-@vertex
-fn vs(@builtin(vertex_index) idx: u32) -> VsOut {
-  var verts = array<vec2f, 3>(vec2f(-1.0, -1.0), vec2f(3.0, -1.0), vec2f(-1.0, 3.0));
-  var out: VsOut;
-  out.pos = vec4f(verts[idx], 0.0, 1.0);
-  return out;
-}
-
-fn hash21(p: vec2f) -> f32 {
-  var q = fract(p * vec2f(123.34, 456.21));
-  q += dot(q, q + 45.32);
-  return fract(q.x * q.y);
-}
-
-fn vnoise(p: vec2f) -> f32 {
-  let i = floor(p);
-  let f = fract(p);
-  let s = f * f * (3.0 - 2.0 * f);
-  let a = hash21(i);
-  let b = hash21(i + vec2f(1.0, 0.0));
-  let c = hash21(i + vec2f(0.0, 1.0));
-  let d = hash21(i + vec2f(1.0, 1.0));
-  return mix(mix(a, b, s.x), mix(c, d, s.x), s.y);
-}
-
-fn fbm(pIn: vec2f) -> f32 {
-  var p = pIn;
-  var v = 0.0;
-  var a = 0.5;
-  let rot = mat2x2f(0.8, 0.6, -0.6, 0.8);
-  for (var i = 0; i < 4; i++) {
-    v += a * vnoise(p);
-    p = rot * p * 2.02 + vec2f(1.7, 9.2);
-    a *= 0.5;
-  }
-  return v;
-}
-
-@fragment
-fn fs(in: VsOut) -> @location(0) vec4f {
-  let uv = in.pos.xy / max(u.res, vec2f(1.0));
-  let aspect = u.res.x / max(u.res.y, 1.0);
-  let p = vec2f((uv.x - 0.5) * aspect, uv.y - 0.45);
-  let r = length(p);
-  let burstAge = 1.0 - u.burst;
-  let sky = vec3f(0.024, 0.714, 1.0);
-  let silver = vec3f(0.95, 0.96, 0.98);
-  var col = vec3f(0.027, 0.027, 0.027); // #070707
-
-  if (u.mode == 0u) {
-    // 0: 星环粒子底场 — 深空柔光晕 + 中奖扩张冲击波
-    let aura = exp(-r * r * (2.6 - u.energy * 0.9)) * (0.09 + u.energy * 0.14);
-    let ringR = mix(0.36, 0.27, u.energy);
-    let ring = exp(-pow((r - ringR) * 14.0, 2.0)) * (0.07 + u.energy * 0.16);
-    col += mix(silver, sky, 0.38) * aura + mix(sky, silver, 0.5) * ring;
-    if (u.burst > 0.001) {
-      let waveR = burstAge * 1.15;
-      let wave = exp(-pow((r - waveR) * 26.0, 2.0)) * u.burst * u.burst;
-      let flash = exp(-r * r * 3.5) * pow(u.burst, 3.0) * 0.55;
-      col += mix(sky, silver, 0.65) * wave * 0.85 + silver * flash;
-    }
-  } else if (u.mode == 1u) {
-    // 1: 光幕流场 — Domain-Warped 液态丝绸极光
-    let q = vec2f(
-      fbm(p * 2.1 + vec2f(u.phase * 0.14, -u.phase * 0.09)),
-      fbm(p * 2.1 + vec2f(-u.phase * 0.11, u.phase * 0.16) + vec2f(4.2, 1.8))
-    );
-    let f = fbm(p * (2.4 + u.energy * 0.8) + q * (1.8 + u.energy * 0.9));
-    let ribbon = smoothstep(0.32, 0.82, f);
-    let veil = exp(-abs(p.y) * (2.4 - u.energy * 0.6)) * (0.5 + 0.5 * sin(p.x * 3.0 + f * 6.0 + u.phase * 0.9));
-    let c1 = mix(vec3f(0.18, 0.22, 0.26), sky, 0.42 + u.energy * 0.25);
-    col += c1 * ribbon * (0.24 + u.energy * 0.26) + silver * veil * ribbon * (0.12 + u.energy * 0.18);
-    if (u.burst > 0.001) {
-      // 横向光刃扫屏 + 中心柔光脉冲
-      let sweepX = mix(-aspect * 0.7, aspect * 0.7, pow(burstAge, 0.7));
-      let blade = exp(-pow((p.x - sweepX) * 14.0, 2.0)) * exp(-abs(p.y) * 2.8) * u.burst;
-      let hline = exp(-abs(p.y) * 42.0) * pow(u.burst, 2.0) * 0.75;
-      col += mix(sky, silver, 0.7) * blade * 0.85 + silver * hline;
-    }
-  } else if (u.mode == 2u) {
-    // 2: 赛博曲速 — 3D 透视网格 + 曲速星流线
-    let ay = max(abs(p.y), 0.022);
-    let depth = 0.24 / ay;
-    let gx = p.x * depth;
-    let gz = depth + u.phase * 1.45;
-    let lineX = 1.0 - smoothstep(0.0, 0.032, abs(fract(gx + 0.5) - 0.5));
-    let lineZ = 1.0 - smoothstep(0.0, 0.032, abs(fract(gz) - 0.5));
-    let grid = max(lineX, lineZ) * smoothstep(0.022, 0.18, abs(p.y)) * exp(-depth * 0.22);
-    let horizon = exp(-abs(p.y) * 28.0) * (0.11 + u.energy * 0.18);
-
-    // 放射状曲速星线
-    let ang = atan2(p.y, p.x);
-    let sector = floor((ang + 3.1415926) * 18.0);
-    let seed = hash21(vec2f(sector, 3.7));
-    let starT = fract(r * (2.6 - u.energy * 1.1) - u.phase * (0.55 + seed * 0.9) + seed);
-    let starAng = abs(fract((ang + 3.1415926) * 18.0) - 0.5);
-    let streak = smoothstep(0.06, 0.0, starAng) * smoothstep(0.84, 0.99, starT) * smoothstep(0.10, 0.45, r) * (0.22 + u.energy * 0.85);
-
-    col += mix(silver, sky, 0.35 + u.energy * 0.3) * grid * (0.22 + u.energy * 0.2);
-    col += mix(sky, silver, 0.55) * horizon + silver * streak * 0.65;
-    if (u.burst > 0.001) {
-      let lockR = 0.18 + burstAge * 0.85;
-      let reticle = exp(-pow((r - lockR) * 32.0, 2.0)) * u.burst;
-      let cross = (exp(-abs(p.x) * 80.0) + exp(-abs(p.y) * 80.0)) * exp(-r * 2.5) * pow(u.burst, 2.0);
-      col += mix(sky, silver, 0.6) * reticle * 0.8 + silver * cross * 0.5;
-    }
-  } else if (u.mode == 3u) {
-    // 3: 黑洞引力 — 相对论吸积盘与光子环（笛卡尔旋涡坐标采样，消除 atan2 接缝）
-    let ang = atan2(p.y, p.x);
-    let swirl = ang + (0.72 / (r + 0.14)) - u.phase * (0.85 + u.energy * 1.6);
-    let swirlPos = vec2f(cos(swirl), sin(swirl)) * (r * 5.2 + 0.6);
-    let disk = fbm(swirlPos + vec2f(u.phase * 0.15, -u.phase * 0.12));
-    let photonR = mix(0.24, 0.20, u.energy);
-    let photonRing = exp(-pow((r - photonR) * 30.0, 2.0)) * (0.52 + u.energy * 0.42);
-    let halo = exp(-pow((r - photonR * 1.38) * 6.5, 2.0)) * (0.18 + disk * 0.55) * (0.42 + u.energy * 0.48);
-    let eq = exp(-abs(p.y) * 16.0) * exp(-abs(r - photonR * 1.65) * 4.2) * (0.2 + disk * 0.5) * (0.35 + u.energy * 0.42);
-    let holeMask = smoothstep(photonR * 0.72, photonR * 0.98, r);
-    let cDisk = mix(sky, silver, clamp(disk * 0.85 + 0.25, 0.0, 1.0));
-    col += (cDisk * (halo + eq) + silver * photonRing) * holeMask;
-    if (u.burst > 0.001) {
-      let jet = exp(-abs(p.x) * 34.0) * exp(-abs(p.y) * 1.9) * pow(u.burst, 1.8);
-      let flare = exp(-pow((r - (photonR + burstAge * 0.9)) * 22.0, 2.0)) * u.burst;
-      col += mix(sky, silver, 0.65) * (jet * 0.7 + flare * 0.85);
-    }
-  } else {
-    // 4: 极简静雾 — 暗房柔光呼吸
-    let spot = exp(-r * r * 2.2) * (0.055 + u.energy * 0.065 + sin(u.time * 1.2) * 0.01);
-    col += silver * spot;
-    if (u.burst > 0.001) {
-      let pulse = exp(-r * r * 2.8) * pow(u.burst, 2.0) * 0.18;
-      col += silver * pulse;
-    }
-  }
-
-  // 四角暗房暗角收边，确保中心文字永远高对比易读
-  let vig = 1.0 - smoothstep(0.45, 1.35, r);
-  col *= mix(0.68, 1.0, vig);
-  return vec4f(col, 1.0);
-}
-`;
-
-// 2400 颗 GPU Instanced 粒子着色器（用于星环粒子模式，加色辉光直出）
-const PARTICLE_WGSL = /* wgsl */ `
-struct Uniforms {
-  res: vec2f,
-  time: f32,
-  phase: f32,
-  energy: f32,
-  burst: f32,
-  mode: u32,
-  pad: u32,
-};
-
-@group(0) @binding(0) var<uniform> u: Uniforms;
-
-struct ParticleIn {
+struct In {
   @builtin(vertex_index) vid: u32,
-  // x: baseAngle, y: baseRadius, z: speedFactor, w: seed
-  @location(0) p0: vec4f,
-  // x: tiltOffset, y: sizePx, z: tint(0=silver,1=sky), w: layer
-  @location(1) p1: vec4f,
+  @location(0) i0: vec4f,
+  @location(1) i1: vec4f,
+  @location(2) i2: vec4f,
 };
 
-struct VsOut {
+struct Out {
   @builtin(position) pos: vec4f,
   @location(0) local: vec2f,
   @location(1) color: vec3f,
-  @location(2) alpha: f32,
+  @location(2) info: vec4f, // x: shape, y: glint, z: alpha, w: shade
 };
 
 @vertex
-fn vs(in: ParticleIn) -> VsOut {
-  var corners = array<vec2f, 6>(
+fn vs(in: In) -> Out {
+  var quad = array<vec2f, 6>(
     vec2f(-1.0, -1.0), vec2f(1.0, -1.0), vec2f(-1.0, 1.0),
     vec2f(-1.0, 1.0), vec2f(1.0, -1.0), vec2f(1.0, 1.0),
   );
-  let quad = corners[in.vid];
-  let aspect = u.res.x / max(u.res.y, 1.0);
-  let burstAge = 1.0 - u.burst;
+  let q = quad[in.vid];
+  let c = cos(in.i1.x);
+  let s = sin(in.i1.x);
+  // 留 1px 抗锯齿外扩边
+  let px = q.x * (in.i0.z + 1.0);
+  let py = q.y * (in.i0.w + 1.0);
+  let rx = px * c - py * s;
+  let ry = px * s + py * c;
+  let screen = in.i0.xy + vec2f(rx, ry);
+  let ndc = vec2f((screen.x / max(u.res.x, 1.0)) * 2.0 - 1.0, 1.0 - (screen.y / max(u.res.y, 1.0)) * 2.0);
 
-  // 连续相位轨道角速度 + 中奖径向爆散（WGSL 用 select 代替三元运算符）
-  let angle = in.p0.x + u.phase * in.p0.z * 0.55;
-  let breathe = sin(u.time * 1.4 + in.p0.w * 6.2831) * 0.016;
-  let shrink = mix(1.0, 0.84, u.energy);
-  let explode = select(0.0, sin(burstAge * 3.14159) * (0.26 + in.p0.w * 0.58) * u.burst, u.burst > 0.001);
-  let rad = in.p0.y * shrink + breathe + explode;
-
-  // 轻微 3D 倾斜星环投影（中心留出暗房焦点区，衬托纯白大字）
-  let zTilt = sin(angle + in.p1.x) * 0.28;
-  let persp = 1.0 / (1.28 - zTilt * 0.35);
-  let cx = cos(angle) * rad * persp;
-  let cy = sin(angle) * rad * (0.64 + u.energy * 0.14) * persp + in.p1.x * 0.05 - 0.04;
-
-  // 速度切线方向拉伸成精致星轨光尾
-  let tx = -sin(angle);
-  let ty = cos(angle) * (0.64 + u.energy * 0.14);
-  let tLen = max(length(vec2f(tx, ty)), 0.001);
-  let tang = vec2f(tx / tLen, ty / tLen);
-  let norm = vec2f(-tang.y, tang.x);
-
-  let basePx = in.p1.y * persp * (0.62 + u.energy * 0.18 + u.burst * 0.45);
-  let stretch = 1.0 + u.energy * 3.4 + u.burst * 2.4;
-  let offsetPx = tang * (quad.x * basePx * stretch) + norm * (quad.y * basePx);
-  let ndc = vec2f((cx + offsetPx.x * 2.0 / u.res.y) / aspect * 2.0, -(cy + offsetPx.y * 2.0 / u.res.y) * 2.0);
-
-  let sky = vec3f(0.06, 0.74, 1.0);
-  let silver = vec3f(0.96, 0.98, 1.0);
-  let tint = mix(silver, sky, in.p1.z * (0.52 + u.energy * 0.35));
-
-  var out: VsOut;
+  var out: Out;
   out.pos = vec4f(ndc, 0.0, 1.0);
-  out.local = quad;
-  out.color = tint;
-  let depthAlpha = clamp((zTilt + 0.62) * 0.9, 0.18, 1.0);
-  // 中心文字区自动柔和降亮，确保名字始终清晰锐利
-  let centerDim = smoothstep(0.18, 0.36, length(vec2f(cx * 0.72, cy + 0.04)));
-  out.alpha = depthAlpha * centerDim * (0.24 + u.energy * 0.24 + u.burst * 0.35) * in.p1.w;
+  out.local = q;
+  out.color = in.i2.rgb;
+  out.info = vec4f(in.i1.y, in.i1.z, in.i1.w, in.i2.w);
   return out;
 }
 
 @fragment
-fn fs(in: VsOut) -> @location(0) vec4f {
-  let d = dot(in.local, in.local);
-  if (d > 1.0) { discard; }
-  let glow = pow(1.0 - d, 3.2);
-  let a = glow * in.alpha;
-  return vec4f(in.color * a, a);
+fn fs(in: Out) -> @location(0) vec4f {
+  let shape = in.info.x;
+  let glint = in.info.y;
+  let alpha = in.info.z;
+  let shade = in.info.w;
+  var mask = 0.0;
+  var col = in.color * shade;
+
+  if (shape < 0.5) {
+    // 0: 3D 金属箔礼花矩形（精致微圆角 + 表面金属斜向光泽）
+    let d = max(abs(in.local.x), abs(in.local.y));
+    mask = 1.0 - smoothstep(0.84, 1.0, d);
+    let sheen = 0.88 + 0.24 * (in.local.x * 0.5 + in.local.y * 0.5 + 0.5);
+    col = col * sheen + vec3f(1.0, 0.98, 0.93) * (glint * 0.75);
+  } else if (shape < 1.5) {
+    // 1: 锐利菱形金属箔片
+    let d = abs(in.local.x) + abs(in.local.y);
+    mask = 1.0 - smoothstep(0.82, 1.0, d);
+    col = col + vec3f(1.0, 0.98, 0.94) * (glint * 0.85);
+  } else if (shape < 2.5) {
+    // 2: 极细加速流光针丝（前端锐亮、尾端柔隐）
+    let radial = 1.0 - smoothstep(0.0, 1.0, abs(in.local.y));
+    let taper = smoothstep(-1.0, 0.45, in.local.x) * (1.0 - smoothstep(0.75, 1.0, in.local.x));
+    mask = radial * radial * taper;
+    col = mix(col, vec3f(1.0), smoothstep(0.1, 0.85, in.local.x) * 0.6);
+  } else {
+    // 3: 精致星火微粒（锐利星芒核心 + 极柔小晕）
+    let r2 = dot(in.local, in.local);
+    if (r2 > 1.0) { discard; }
+    let core = pow(1.0 - r2, 3.5);
+    mask = core;
+    col = mix(col, vec3f(1.0, 0.99, 0.95), core * 0.85);
+  }
+
+  let a = clamp(mask * alpha, 0.0, 1.0);
+  if (a < 0.002) { discard; }
+  return vec4f(col * a, a);
 }
 `;
 
-type FxGpuCore = {
+type FxCore = {
   device: GpuDeviceLike;
   format: string;
-  bgPipeline: unknown;
-  particlePipeline: unknown;
+  pipeline: unknown;
   uniformBuffer: GpuBufferLike;
-  particleBuffer: GpuBufferLike;
-  bgBindGroup: unknown;
-  particleBindGroup: unknown;
+  instanceBuffer: GpuBufferLike;
+  bindGroup: unknown;
   uniformF32: Float32Array;
-  uniformU32: Uint32Array;
   lost: boolean;
 };
 
-let fxCorePromise: Promise<FxGpuCore | null> | null = null;
-let fxCoreResolved: FxGpuCore | null | undefined = undefined;
-const fxLostListeners = new Set<() => void>();
+let corePromise: Promise<FxCore | null> | null = null;
+let coreResolved: FxCore | null | undefined = undefined;
+const lostListeners = new Set<() => void>();
 
-function buildParticleData(): Float32Array {
-  const data = new Float32Array(PARTICLE_COUNT * 8);
-  // 确定性伪随机分布：三层不同半径与速度的星环粒子
-  let s = 20261201;
-  const rand = () => {
-    s = (s * 1664525 + 1013904223) >>> 0;
-    return s / 4294967296;
-  };
-  for (let i = 0; i < PARTICLE_COUNT; i++) {
-    const o = i * 8;
-    const band = rand();
-    const radius = band < 0.65 ? 0.34 + rand() * 0.2 : band < 0.9 ? 0.26 + rand() * 0.38 : 0.48 + rand() * 0.28;
-    data[o + 0] = rand() * Math.PI * 2; // baseAngle
-    data[o + 1] = radius; // baseRadius
-    data[o + 2] = (0.35 + rand() * 0.95) * (band < 0.85 ? 1 : -0.65); // speedFactor
-    data[o + 3] = rand(); // seed
-    data[o + 4] = (rand() - 0.5) * 1.4; // tiltOffset
-    data[o + 5] = 1.2 + Math.pow(rand(), 2.2) * 2.8; // sizePx
-    data[o + 6] = rand() < 0.35 ? 1 : 0; // tint (sky vs silver)
-    data[o + 7] = 0.45 + rand() * 0.55; // layer brightness
-  }
-  return data;
-}
-
-async function initFxCore(): Promise<FxGpuCore | null> {
+async function initCore(): Promise<FxCore | null> {
   if (typeof navigator === "undefined") {
-    fxCoreResolved = null;
+    coreResolved = null;
     return null;
   }
   const gpu = (navigator as unknown as { gpu?: GpuLike }).gpu;
   if (!gpu) {
-    fxCoreResolved = null;
+    coreResolved = null;
     return null;
   }
   try {
     const adapter = await gpu.requestAdapter();
     if (!adapter) {
-      fxCoreResolved = null;
+      coreResolved = null;
       return null;
     }
     const device = await adapter.requestDevice();
     const format = gpu.getPreferredCanvasFormat();
-
-    const bgShader = device.createShaderModule({ code: BG_WGSL });
-    const bgPipeline = device.createRenderPipeline({
-      layout: "auto",
-      vertex: { module: bgShader, entryPoint: "vs" },
-      fragment: { module: bgShader, entryPoint: "fs", targets: [{ format }] },
-      primitive: { topology: "triangle-list" },
-    });
-
-    const pShader = device.createShaderModule({ code: PARTICLE_WGSL });
-    const particlePipeline = device.createRenderPipeline({
+    const shader = device.createShaderModule({ code: INSTANCED_WGSL });
+    const pipeline = device.createRenderPipeline({
       layout: "auto",
       vertex: {
-        module: pShader,
+        module: shader,
         entryPoint: "vs",
         buffers: [
           {
-            arrayStride: 32,
+            arrayStride: 48,
             stepMode: "instance",
             attributes: [
               { shaderLocation: 0, offset: 0, format: "float32x4" },
               { shaderLocation: 1, offset: 16, format: "float32x4" },
+              { shaderLocation: 2, offset: 32, format: "float32x4" },
             ],
           },
         ],
       },
       fragment: {
-        module: pShader,
+        module: shader,
         entryPoint: "fs",
         targets: [
           {
             format,
             blend: {
-              color: { srcFactor: "one", dstFactor: "one", operation: "add" },
+              // 预乘 Alpha 标准混合：既保持金属箔立体遮挡质感，又能叠加细腻高光
+              color: { srcFactor: "one", dstFactor: "one-minus-src-alpha", operation: "add" },
               alpha: { srcFactor: "one", dstFactor: "one-minus-src-alpha", operation: "add" },
             },
           },
@@ -400,306 +213,587 @@ async function initFxCore(): Promise<FxGpuCore | null> {
       primitive: { topology: "triangle-list" },
     });
 
-    const uniformBuffer = device.createBuffer({ size: 32, usage: 0x40 | 0x08 });
-    const particleData = buildParticleData();
-    const particleBuffer = device.createBuffer({ size: particleData.byteLength, usage: 0x20 | 0x08 }); // VERTEX | COPY_DST
-    device.queue.writeBuffer(particleBuffer, 0, particleData);
-
-    const bgBindGroup = device.createBindGroup({
-      layout: (bgPipeline as { getBindGroupLayout(i: number): unknown }).getBindGroupLayout(0),
-      entries: [{ binding: 0, resource: { buffer: uniformBuffer } }],
-    });
-    const particleBindGroup = device.createBindGroup({
-      layout: (particlePipeline as { getBindGroupLayout(i: number): unknown }).getBindGroupLayout(0),
+    const uniformBuffer = device.createBuffer({ size: 16, usage: 0x40 | 0x08 });
+    const instanceBuffer = device.createBuffer({ size: MAX_INSTANCES * 48, usage: 0x20 | 0x08 });
+    const bindGroup = device.createBindGroup({
+      layout: (pipeline as { getBindGroupLayout(i: number): unknown }).getBindGroupLayout(0),
       entries: [{ binding: 0, resource: { buffer: uniformBuffer } }],
     });
 
-    const uniformF32 = new Float32Array(8);
-    const uniformU32 = new Uint32Array(uniformF32.buffer);
-    const core: FxGpuCore = {
+    const core: FxCore = {
       device,
       format,
-      bgPipeline,
-      particlePipeline,
+      pipeline,
       uniformBuffer,
-      particleBuffer,
-      bgBindGroup,
-      particleBindGroup,
-      uniformF32,
-      uniformU32,
+      instanceBuffer,
+      bindGroup,
+      uniformF32: new Float32Array(4),
       lost: false,
     };
-    fxCoreResolved = core;
+    coreResolved = core;
     void device.lost.then(() => {
       core.lost = true;
       core.uniformBuffer.destroy();
-      core.particleBuffer.destroy();
-      fxCorePromise = null;
-      fxCoreResolved = undefined;
-      for (const fn of fxLostListeners) fn();
+      core.instanceBuffer.destroy();
+      corePromise = null;
+      coreResolved = undefined;
+      for (const fn of lostListeners) fn();
     });
     return core;
   } catch {
-    fxCoreResolved = null;
+    coreResolved = null;
     return null;
   }
 }
 
 export function warmUpFxGpu(): Promise<boolean> {
-  fxCorePromise ??= initFxCore();
-  return fxCorePromise.then((c) => c !== null);
+  corePromise ??= initCore();
+  return corePromise.then((c) => c !== null);
 }
 
 export function isFxGpuReadySync(): boolean | undefined {
-  if (fxCoreResolved === undefined) return undefined;
-  return fxCoreResolved !== null && !fxCoreResolved.lost;
+  if (coreResolved === undefined) return undefined;
+  return coreResolved !== null && !coreResolved.lost;
 }
 
-const MODE_INDEX: Record<EffectId, number> = {
-  orbital: 0,
-  aurora: 1,
-  warp: 2,
-  singularity: 3,
-  minimal: 4,
+// ---------------------------------------------------------------------------
+// 3D 物理礼花 & 加速流光模拟引擎（WebGPU 与 Canvas 2D 完全共享同一套物理）
+// ---------------------------------------------------------------------------
+
+type Streak = {
+  angle: number;
+  depth: number; // 1.0(远) -> 0.04(近)
+  speed: number;
+  tintIdx: number;
+  thickness: number;
 };
 
+type Confetti = {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  rx: number;
+  ry: number;
+  rz: number;
+  vrx: number;
+  vry: number;
+  vrz: number;
+  w: number;
+  h: number;
+  drag: number;
+  gravity: number;
+  flutterPhase: number;
+  flutterFreq: number;
+  flutterAmp: number;
+  life: number;
+  maxLife: number;
+  shape: 0 | 1 | 3; // 0=丝带箔, 1=菱形箔, 3=星火
+  color: readonly [number, number, number];
+};
+
+class CelebrationSim {
+  streaks: Streak[] = [];
+  particles: Confetti[] = [];
+  width = 1200;
+  height = 800;
+  dpr = 1;
+  running = false;
+  enabled = true;
+  /** 0 -> 1 真实引擎加速动量 */
+  momentum = 0;
+  /** GPU 实例上传缓冲区，零每帧 GC */
+  buf = new Float32Array(MAX_INSTANCES * 12);
+  count = 0;
+
+  constructor() {
+    for (let i = 0; i < STREAK_COUNT; i++) {
+      this.streaks.push({
+        angle: Math.random() * Math.PI * 2,
+        depth: 0.08 + Math.random() * 0.92,
+        speed: 0.65 + Math.random() * 1.15,
+        tintIdx: i % 5 === 0 ? 4 : i % 3 === 0 ? 0 : 2,
+        thickness: 0.8 + Math.random() * 0.9,
+      });
+    }
+  }
+
+  hasActivity(): boolean {
+    return this.enabled && (this.running || this.momentum > 0.008 || this.particles.length > 0);
+  }
+
+  burst() {
+    if (!this.enabled) return;
+    // 瞬间急刹加速流光，强化中奖一刻的节奏反差
+    this.momentum = 0;
+    const w = this.width;
+    const h = this.height;
+    const s = Math.min(w, h) / 760;
+
+    // 保留上限避免狂点导致超载
+    if (this.particles.length > 260) {
+      this.particles.splice(0, this.particles.length - 260);
+    }
+
+    const launchCannon = (originX: number, originY: number, dirSign: 1 | -1) => {
+      for (let i = 0; i < CONFETTI_PER_CANNON; i++) {
+        // 斜向上 32° ~ 76° 扇形礼花炮口
+        const spread = (32 + Math.random() * 44) * (Math.PI / 180);
+        const speed = (0.95 + Math.pow(Math.random(), 0.72) * 1.45) * h;
+        const isRibbon = Math.random() < 0.72;
+        const sizeScale = (0.75 + Math.random() * 0.7) * Math.max(0.75, s);
+        const color = PALETTE[Math.floor(Math.random() * PALETTE.length)]!;
+        this.particles.push({
+          x: originX + (Math.random() - 0.5) * 24 * s,
+          y: originY + (Math.random() - 0.5) * 16 * s,
+          vx: Math.cos(spread) * speed * dirSign,
+          vy: -Math.sin(spread) * speed,
+          rx: Math.random() * Math.PI * 2,
+          ry: Math.random() * Math.PI * 2,
+          rz: Math.random() * Math.PI * 2,
+          vrx: (Math.random() - 0.5) * 13,
+          vry: (Math.random() - 0.5) * 11,
+          vrz: (Math.random() - 0.5) * 8,
+          w: (isRibbon ? 6.2 + Math.random() * 5.2 : 4.2 + Math.random() * 2.8) * sizeScale,
+          h: (isRibbon ? 2.4 + Math.random() * 1.6 : 4.2 + Math.random() * 2.8) * sizeScale,
+          drag: 2.1 + Math.random() * 1.35,
+          gravity: (240 + Math.random() * 150) * Math.max(0.8, s),
+          flutterPhase: Math.random() * Math.PI * 2,
+          flutterFreq: 3.5 + Math.random() * 4.5,
+          flutterAmp: (38 + Math.random() * 58) * Math.max(0.8, s),
+          life: 0,
+          maxLife: 2.6 + Math.random() * 1.9,
+          shape: isRibbon ? 0 : 1,
+          color,
+        });
+      }
+    };
+
+    // 左右双礼花炮口齐发
+    launchCannon(w * 0.04, h * 0.96, 1);
+    launchCannon(w * 0.96, h * 0.96, -1);
+
+    // 舞台中央轻盈金银箔片 + 冷焰火星火迸发
+    const cx = w * 0.5;
+    const cy = h * 0.44;
+    for (let i = 0; i < CENTER_CHIPS; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = (0.35 + Math.random() * 0.9) * Math.min(w, h);
+      const sizeScale = (0.65 + Math.random() * 0.55) * Math.max(0.75, s);
+      const color = PALETTE[Math.floor(Math.random() * PALETTE.length)]!;
+      this.particles.push({
+        x: cx + (Math.random() - 0.5) * 80 * s,
+        y: cy + (Math.random() - 0.5) * 30 * s,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 0.25 * h,
+        rx: Math.random() * Math.PI * 2,
+        ry: Math.random() * Math.PI * 2,
+        rz: Math.random() * Math.PI * 2,
+        vrx: (Math.random() - 0.5) * 15,
+        vry: (Math.random() - 0.5) * 14,
+        vrz: (Math.random() - 0.5) * 9,
+        w: 5.5 * sizeScale,
+        h: 2.6 * sizeScale,
+        drag: 2.7 + Math.random() * 1.2,
+        gravity: (210 + Math.random() * 120) * Math.max(0.8, s),
+        flutterPhase: Math.random() * Math.PI * 2,
+        flutterFreq: 4 + Math.random() * 4,
+        flutterAmp: 34 * Math.max(0.8, s),
+        life: 0,
+        maxLife: 2.1 + Math.random() * 1.4,
+        shape: i % 2 === 0 ? 0 : 1,
+        color,
+      });
+    }
+
+    for (let i = 0; i < SPARK_COUNT; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = (0.28 + Math.pow(Math.random(), 0.7) * 1.05) * Math.min(w, h);
+      const gold = i % 3 !== 0 ? PALETTE[i % 2]! : PALETTE[2]!;
+      this.particles.push({
+        x: cx + (Math.random() - 0.5) * 120 * s,
+        y: cy + (Math.random() - 0.5) * 40 * s,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 0.1 * h,
+        rx: 0,
+        ry: 0,
+        rz: 0,
+        vrx: 0,
+        vry: 0,
+        vrz: 0,
+        w: (1.8 + Math.random() * 2.4) * Math.max(0.8, s),
+        h: (1.8 + Math.random() * 2.4) * Math.max(0.8, s),
+        drag: 3.4 + Math.random() * 1.8,
+        gravity: 90 * Math.max(0.8, s),
+        flutterPhase: Math.random() * Math.PI * 2,
+        flutterFreq: 14 + Math.random() * 12,
+        flutterAmp: 0,
+        life: 0,
+        maxLife: 0.75 + Math.random() * 0.85,
+        shape: 3,
+        color: gold,
+      });
+    }
+  }
+
+  step(dt: number) {
+    // 1. 抽取期间真实加速曲线（0 -> 1 平滑拉满转速），停止后迅速收束
+    const target = this.enabled && this.running ? 1 : 0;
+    const rate = target > this.momentum ? 2.1 : 10.0;
+    this.momentum += (target - this.momentum) * (1 - Math.exp(-rate * dt));
+    if (this.momentum < 0.002 && !this.running) this.momentum = 0;
+
+    let outIdx = 0;
+    const buf = this.buf;
+    const w = this.width;
+    const h = this.height;
+    const cx = w * 0.5;
+    const cy = h * 0.44;
+    const maxR = Math.hypot(w * 0.6, h * 0.62);
+
+    // 2. 抽取加速流光针丝
+    if (this.enabled && this.momentum > 0.01) {
+      const m = this.momentum;
+      // 指数级速度感：越抽越快
+      const accel = 0.25 + m * m * 2.35;
+      for (const st of this.streaks) {
+        st.depth -= st.speed * accel * dt;
+        if (st.depth <= 0.04) {
+          st.depth = 0.85 + Math.random() * 0.25;
+          st.angle = Math.random() * Math.PI * 2;
+        }
+        const inv = 1 / st.depth;
+        const radial = Math.min(maxR * 1.2, (inv - 1) * Math.min(w, h) * 0.13);
+        // 中心大字正后方留出干净黑区，避免遮挡名字可读性
+        const safeInner = Math.min(w, h) * 0.15;
+        if (radial < safeInner || outIdx >= MAX_INSTANCES) continue;
+        const len = Math.min(maxR * 0.34, (14 + radial * 0.22) * (0.35 + m * 1.55) * this.dpr);
+        const px = cx + Math.cos(st.angle) * (radial + len * 0.35);
+        const py = cy + Math.sin(st.angle) * (radial + len * 0.35);
+        const fadeIn = Math.min(1, (radial - safeInner) / (safeInner * 1.2));
+        const fadeOut = Math.max(0, 1 - radial / (maxR * 1.15));
+        const alpha = fadeIn * fadeOut * m * (0.28 + 0.52 * Math.min(1, inv * 0.16));
+        if (alpha < 0.01) continue;
+        const col = PALETTE[st.tintIdx]!;
+        const o = outIdx * 12;
+        buf[o + 0] = px;
+        buf[o + 1] = py;
+        buf[o + 2] = len * 0.5;
+        buf[o + 3] = st.thickness * this.dpr;
+        buf[o + 4] = st.angle;
+        buf[o + 5] = 2; // shape 2: tapered needle streak
+        buf[o + 6] = 0;
+        buf[o + 7] = alpha;
+        buf[o + 8] = col[0];
+        buf[o + 9] = col[1];
+        buf[o + 10] = col[2];
+        buf[o + 11] = 1;
+        outIdx++;
+      }
+    }
+
+    // 3. 3D 物理礼花 & 冷焰火星火
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const p = this.particles[i]!;
+      p.life += dt;
+      if (p.life >= p.maxLife || p.y > h + 80 * this.dpr) {
+        this.particles.splice(i, 1);
+        continue;
+      }
+
+      // 空气阻力指数减速（爆出瞬间极速、半空骤然轻盈飘荡的核心物理）
+      const damp = Math.exp(-p.drag * dt);
+      p.vx *= damp;
+      p.vy = p.vy * damp + p.gravity * dt;
+
+      // 箔片在空气中左右摇摆飘落
+      const sway = p.flutterAmp ? Math.sin(p.life * p.flutterFreq + p.flutterPhase) * p.flutterAmp * Math.min(1, p.life * 2.5) : 0;
+      p.x += (p.vx + sway) * dt;
+      p.y += p.vy * dt;
+
+      p.rx += p.vrx * dt;
+      p.ry += p.vry * dt;
+      p.rz += p.vrz * dt;
+
+      if (outIdx >= MAX_INSTANCES) continue;
+      const remain = 1 - p.life / p.maxLife;
+      const alpha = p.shape === 3
+        ? Math.min(1, remain * 1.4) * (0.55 + 0.45 * Math.sin(p.life * p.flutterFreq + p.flutterPhase))
+        : Math.min(1, remain * 2.8);
+
+      // 3D 翻滚投影 + 顶光镜面高光反射
+      let hw = p.w;
+      let hh = p.h;
+      let glint = 0;
+      let shade = 1;
+      if (p.shape !== 3) {
+        const cx3 = Math.cos(p.rx);
+        const cy3 = Math.cos(p.ry);
+        const normalZ = cx3 * cy3;
+        hh = p.h * Math.max(0.18, Math.abs(cx3));
+        hw = p.w * Math.max(0.32, 0.55 + 0.45 * Math.abs(cy3));
+        const facing = Math.abs(normalZ);
+        glint = Math.pow(facing, 6.0);
+        shade = normalZ >= 0 ? 0.92 + 0.2 * facing : 0.62 + 0.22 * facing;
+      }
+
+      const o = outIdx * 12;
+      buf[o + 0] = p.x;
+      buf[o + 1] = p.y;
+      buf[o + 2] = hw;
+      buf[o + 3] = hh;
+      buf[o + 4] = p.rz;
+      buf[o + 5] = p.shape;
+      buf[o + 6] = glint;
+      buf[o + 7] = alpha;
+      buf[o + 8] = p.color[0];
+      buf[o + 9] = p.color[1];
+      buf[o + 10] = p.color[2];
+      buf[o + 11] = shade;
+      outIdx++;
+    }
+
+    this.count = outIdx;
+  }
+}
+
 export type FxController = {
-  setEffect: (effect: EffectId) => void;
+  setEnabled: (enabled: boolean) => void;
   setRunning: (running: boolean) => void;
   triggerReveal: () => void;
-  resize: (width: number, height: number) => void;
+  resize: (width: number, height: number, dpr: number) => void;
   dispose: () => void;
 };
 
-/** 绑定 WebGPU 直出动画循环；不可用时自动返回 null，由调用方切换 Canvas 2D 回退控制器。 */
-export function mountGpuFx(canvas: HTMLCanvasElement, initialEffect: EffectId, onLost?: () => void): FxController | null {
-  const core = fxCoreResolved;
+/** 绑定 WebGPU 直出动画循环；静止时自动暂停 rAF（0% GPU 占用），不可用时返回 null 走 Canvas 2D。 */
+export function mountGpuFx(canvas: HTMLCanvasElement, enabled: boolean, onLost?: () => void): FxController | null {
+  const core = coreResolved;
   if (!core || core.lost) return null;
   const ctx = canvas.getContext("webgpu") as GpuCanvasContextLike | null;
   if (!ctx) return null;
 
-  let effect: EffectId = initialEffect;
-  let running = false;
-  let energy = 0;
-  let burst = 0;
-  let time = 0;
-  let phase = 0;
-  let lastTs = performance.now();
-  let width = Math.max(2, canvas.width || 640);
-  let height = Math.max(2, canvas.height || 360);
+  const sim = new CelebrationSim();
+  sim.enabled = enabled;
+  sim.width = Math.max(2, canvas.width || 640);
+  sim.height = Math.max(2, canvas.height || 360);
   let configured = false;
   let disposed = false;
   let rafId = 0;
+  let lastTs = performance.now();
 
   const reduced = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   const handleLost = () => onLost?.();
-  if (onLost) fxLostListeners.add(handleLost);
+  if (onLost) lostListeners.add(handleLost);
 
-  function configureIfNeeded() {
+  function renderOneFrame() {
     if (!core || core.lost) return false;
-    if (!configured || canvas.width !== width || canvas.height !== height) {
-      canvas.width = width;
-      canvas.height = height;
+    if (!configured || canvas.width !== sim.width || canvas.height !== sim.height) {
+      canvas.width = sim.width;
+      canvas.height = sim.height;
       ctx!.configure({ device: core.device, format: core.format, alphaMode: "premultiplied" });
       configured = true;
     }
-    return true;
+    try {
+      core.uniformF32[0] = sim.width;
+      core.uniformF32[1] = sim.height;
+      core.device.queue.writeBuffer(core.uniformBuffer, 0, core.uniformF32);
+      if (sim.count > 0) {
+        core.device.queue.writeBuffer(core.instanceBuffer, 0, sim.buf, 0, sim.count * 12);
+      }
+      const encoder = core.device.createCommandEncoder();
+      const pass = encoder.beginRenderPass({
+        colorAttachments: [
+          {
+            view: ctx!.getCurrentTexture().createView(),
+            loadOp: "clear",
+            clearValue: { r: 0.027, g: 0.027, b: 0.027, a: 1 },
+            storeOp: "store",
+          },
+        ],
+      });
+      if (sim.count > 0) {
+        pass.setPipeline(core.pipeline);
+        pass.setBindGroup(0, core.bindGroup);
+        pass.setVertexBuffer(0, core.instanceBuffer);
+        pass.draw(6, sim.count);
+      }
+      pass.end();
+      core.device.queue.submit([encoder.finish()]);
+      return true;
+    } catch {
+      onLost?.();
+      return false;
+    }
   }
 
-  function frame(now: number) {
+  function loop(now: number) {
+    rafId = 0;
     if (disposed || !core || core.lost) return;
     const rawDt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
     lastTs = now;
-    const dt = reduced ? rawDt * 0.25 : rawDt;
-
-    const target = running ? 1 : 0;
-    energy += (target - energy) * (1 - Math.exp(-(running ? 7.5 : 4.5) * rawDt));
-    burst = Math.max(0, burst - rawDt * 0.72);
-    time += dt;
-    phase += dt * (0.75 + energy * 5.2);
-
-    if (configureIfNeeded()) {
-      try {
-        const f32 = core.uniformF32;
-        const u32 = core.uniformU32;
-        f32[0] = width;
-        f32[1] = height;
-        f32[2] = time;
-        f32[3] = phase;
-        f32[4] = energy;
-        f32[5] = burst;
-        u32[6] = MODE_INDEX[effect];
-        u32[7] = 0;
-        core.device.queue.writeBuffer(core.uniformBuffer, 0, f32);
-
-        const encoder = core.device.createCommandEncoder();
-        const pass = encoder.beginRenderPass({
-          colorAttachments: [
-            {
-              view: ctx!.getCurrentTexture().createView(),
-              loadOp: "clear",
-              clearValue: { r: 0.027, g: 0.027, b: 0.027, a: 1 },
-              storeOp: "store",
-            },
-          ],
-        });
-        pass.setPipeline(core.bgPipeline);
-        pass.setBindGroup(0, core.bgBindGroup);
-        pass.draw(3);
-        if (effect === "orbital") {
-          pass.setPipeline(core.particlePipeline);
-          pass.setBindGroup(0, core.particleBindGroup);
-          pass.setVertexBuffer(0, core.particleBuffer);
-          pass.draw(6, PARTICLE_COUNT);
-        }
-        pass.end();
-        core.device.queue.submit([encoder.finish()]);
-      } catch {
-        onLost?.();
-        return;
-      }
+    sim.step(reduced ? rawDt * 0.45 : rawDt);
+    if (!renderOneFrame()) return;
+    if (sim.hasActivity()) {
+      rafId = requestAnimationFrame(loop);
     }
-    rafId = requestAnimationFrame(frame);
   }
 
-  rafId = requestAnimationFrame(frame);
+  function wake() {
+    if (disposed || rafId) return;
+    lastTs = performance.now();
+    rafId = requestAnimationFrame(loop);
+  }
+
+  // 初始清屏一次，随后休眠
+  renderOneFrame();
 
   return {
-    setEffect(next) {
-      effect = next;
+    setEnabled(next) {
+      sim.enabled = next;
+      if (!next) {
+        sim.particles.length = 0;
+        sim.momentum = 0;
+        sim.count = 0;
+        renderOneFrame();
+      } else if (sim.running) {
+        wake();
+      }
     },
     setRunning(next) {
-      running = next;
+      sim.running = next;
+      if (next && sim.enabled) wake();
+      else if (sim.hasActivity()) wake();
     },
     triggerReveal() {
-      burst = 1;
+      if (!sim.enabled) return;
+      sim.burst();
+      wake();
     },
-    resize(w, h) {
-      width = Math.max(2, Math.round(w));
-      height = Math.max(2, Math.round(h));
+    resize(w, h, dpr) {
+      sim.width = Math.max(2, Math.round(w));
+      sim.height = Math.max(2, Math.round(h));
+      sim.dpr = dpr;
       configured = false;
+      renderOneFrame();
     },
     dispose() {
       disposed = true;
       cancelAnimationFrame(rafId);
-      if (onLost) fxLostListeners.delete(handleLost);
+      if (onLost) lostListeners.delete(handleLost);
     },
   };
 }
 
-/** Canvas 2D 回退特效控制器：无 WebGPU 环境下同样提供 5 套流畅动效。 */
-export function mountCanvas2dFx(canvas: HTMLCanvasElement, initialEffect: EffectId): FxController {
+/** Canvas 2D 回退控制器：运行完全同一套 3D 物理礼花与加速流光。 */
+export function mountCanvas2dFx(canvas: HTMLCanvasElement, enabled: boolean): FxController {
   const ctx = canvas.getContext("2d");
-  let effect: EffectId = initialEffect;
-  let running = false;
-  let energy = 0;
-  let burst = 0;
-  let phase = 0;
-  let lastTs = performance.now();
-  let width = Math.max(2, canvas.width || 640);
-  let height = Math.max(2, canvas.height || 360);
+  const sim = new CelebrationSim();
+  sim.enabled = enabled;
+  sim.width = Math.max(2, canvas.width || 640);
+  sim.height = Math.max(2, canvas.height || 360);
   let disposed = false;
   let rafId = 0;
+  let lastTs = performance.now();
 
-  // 180 颗轻量 2D 粒子（无 GPU 时的平滑兜底）
-  const particles = Array.from({ length: 180 }, (_, i) => ({
-    angle: (i / 180) * Math.PI * 2 + (i % 7) * 0.13,
-    radius: 0.22 + ((i * 37) % 100) / 360,
-    speed: 0.4 + ((i * 53) % 100) / 110,
-    size: 1.1 + ((i * 19) % 10) / 5,
-    sky: i % 3 === 0,
-  }));
-
-  function frame(now: number) {
-    if (disposed || !ctx) return;
-    const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
-    lastTs = now;
-    energy += ((running ? 1 : 0) - energy) * (1 - Math.exp(-(running ? 7 : 4.5) * dt));
-    burst = Math.max(0, burst - dt * 0.72);
-    phase += dt * (0.75 + energy * 4.5);
-
-    if (canvas.width !== width || canvas.height !== height) {
-      canvas.width = width;
-      canvas.height = height;
+  function renderOneFrame() {
+    if (!ctx) return;
+    if (canvas.width !== sim.width || canvas.height !== sim.height) {
+      canvas.width = sim.width;
+      canvas.height = sim.height;
     }
-
     ctx.fillStyle = "#070707";
-    ctx.fillRect(0, 0, width, height);
-    const cx = width * 0.5;
-    const cy = height * 0.45;
-    const minSide = Math.min(width, height);
-    const burstAge = 1 - burst;
+    ctx.fillRect(0, 0, sim.width, sim.height);
+    const buf = sim.buf;
+    for (let i = 0; i < sim.count; i++) {
+      const o = i * 12;
+      const x = buf[o + 0]!;
+      const y = buf[o + 1]!;
+      const hw = buf[o + 2]!;
+      const hh = buf[o + 3]!;
+      const rot = buf[o + 4]!;
+      const shape = buf[o + 5]!;
+      const glint = buf[o + 6]!;
+      const alpha = buf[o + 7]!;
+      const shade = buf[o + 11]!;
+      const r = Math.min(255, Math.round((buf[o + 8]! * shade + glint * 0.7) * 255));
+      const g = Math.min(255, Math.round((buf[o + 9]! * shade + glint * 0.68) * 255));
+      const b = Math.min(255, Math.round((buf[o + 10]! * shade + glint * 0.62) * 255));
 
-    // 中心柔光底晕
-    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, minSide * 0.55);
-    const a0 = effect === "minimal" ? 0.06 + energy * 0.05 : 0.1 + energy * 0.14 + burst * 0.2;
-    g.addColorStop(0, effect === "aurora" || effect === "singularity" ? `rgba(6,182,255,${a0})` : `rgba(244,244,245,${a0})`);
-    g.addColorStop(1, "rgba(7,7,7,0)");
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, width, height);
-
-    if (effect === "orbital") {
-      for (const p of particles) {
-        const ang = p.angle + phase * p.speed * 0.5;
-        const r = minSide * (p.radius * (1 - energy * 0.24) + (burst > 0 ? Math.sin(burstAge * Math.PI) * 0.26 * burst : 0));
-        const x = cx + Math.cos(ang) * r;
-        const y = cy + Math.sin(ang) * r * (0.58 + energy * 0.16);
-        ctx.fillStyle = p.sky ? `rgba(6,182,255,${0.32 + energy * 0.45})` : `rgba(244,244,245,${0.26 + energy * 0.45})`;
+      ctx.save();
+      ctx.translate(x, y);
+      if (rot) ctx.rotate(rot);
+      ctx.fillStyle = `rgba(${r},${g},${b},${alpha.toFixed(3)})`;
+      if (shape < 0.5) {
+        ctx.fillRect(-hw, -hh, hw * 2, hh * 2);
+      } else if (shape < 1.5) {
         ctx.beginPath();
-        ctx.arc(x, y, p.size * (1 + burst * 0.6), 0, Math.PI * 2);
+        ctx.moveTo(0, -hh);
+        ctx.lineTo(hw, 0);
+        ctx.lineTo(0, hh);
+        ctx.lineTo(-hw, 0);
+        ctx.closePath();
+        ctx.fill();
+      } else if (shape < 2.5) {
+        const grad = ctx.createLinearGradient(-hw, 0, hw, 0);
+        grad.addColorStop(0, `rgba(${r},${g},${b},0)`);
+        grad.addColorStop(0.75, `rgba(${r},${g},${b},${alpha.toFixed(3)})`);
+        grad.addColorStop(1, `rgba(255,255,255,${alpha.toFixed(3)})`);
+        ctx.fillStyle = grad;
+        ctx.fillRect(-hw, -hh, hw * 2, hh * 2);
+      } else {
+        ctx.beginPath();
+        ctx.arc(0, 0, hw, 0, Math.PI * 2);
         ctx.fill();
       }
-    } else if (effect === "warp") {
-      ctx.strokeStyle = `rgba(244,244,245,${0.09 + energy * 0.12})`;
-      ctx.lineWidth = 1;
-      for (let i = -8; i <= 8; i++) {
-        ctx.beginPath();
-        ctx.moveTo(cx + i * 24, cy);
-        ctx.lineTo(cx + i * (width * 0.18), height);
-        ctx.stroke();
-      }
-      for (let i = 1; i <= 8; i++) {
-        const t = ((i / 8 + phase * 0.25) % 1) ** 2;
-        const y = cy + t * (height - cy);
-        ctx.beginPath();
-        ctx.moveTo(0, y);
-        ctx.lineTo(width, y);
-        ctx.stroke();
-      }
-    } else if (effect === "singularity") {
-      ctx.strokeStyle = `rgba(244,244,245,${0.35 + energy * 0.4})`;
-      ctx.lineWidth = 2 + energy * 2;
-      ctx.beginPath();
-      ctx.arc(cx, cy, minSide * (0.22 - energy * 0.03), 0, Math.PI * 2);
-      ctx.stroke();
+      ctx.restore();
     }
-
-    if (burst > 0.01 && effect !== "minimal") {
-      ctx.strokeStyle = `rgba(6,182,255,${burst * 0.65})`;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(cx, cy, minSide * (0.12 + burstAge * 0.55), 0, Math.PI * 2);
-      ctx.stroke();
-    }
-
-    rafId = requestAnimationFrame(frame);
   }
 
-  rafId = requestAnimationFrame(frame);
+  function loop(now: number) {
+    rafId = 0;
+    if (disposed) return;
+    const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
+    lastTs = now;
+    sim.step(dt);
+    renderOneFrame();
+    if (sim.hasActivity()) rafId = requestAnimationFrame(loop);
+  }
+
+  function wake() {
+    if (disposed || rafId) return;
+    lastTs = performance.now();
+    rafId = requestAnimationFrame(loop);
+  }
+
+  renderOneFrame();
 
   return {
-    setEffect(next) {
-      effect = next;
+    setEnabled(next) {
+      sim.enabled = next;
+      if (!next) {
+        sim.particles.length = 0;
+        sim.momentum = 0;
+        sim.count = 0;
+        renderOneFrame();
+      } else if (sim.running) {
+        wake();
+      }
     },
     setRunning(next) {
-      running = next;
+      sim.running = next;
+      if (next && sim.enabled) wake();
+      else if (sim.hasActivity()) wake();
     },
     triggerReveal() {
-      burst = 1;
+      if (!sim.enabled) return;
+      sim.burst();
+      wake();
     },
-    resize(w, h) {
-      width = Math.max(2, Math.round(w));
-      height = Math.max(2, Math.round(h));
+    resize(w, h, dpr) {
+      sim.width = Math.max(2, Math.round(w));
+      sim.height = Math.max(2, Math.round(h));
+      sim.dpr = dpr;
+      renderOneFrame();
     },
     dispose() {
       disposed = true;

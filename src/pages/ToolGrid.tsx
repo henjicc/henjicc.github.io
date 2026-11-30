@@ -42,26 +42,42 @@ function WatermarkStage() {
   );
 }
 
-/** 随机抽取微场景：与真实工具一致的无框双细线焦点滚轮，悬停丝滑滚动并切换高亮项（纯 GPU 位移与缩放，零跳变）。 */
+/** 随机抽取微场景：与新版工具舞台完全一致——无横线特粗居中大字，悬停时原地利落切换人名并散开香槟金/铂银礼花微片。 */
 function RandomPickerStage() {
+  const chips = [
+    "left-[18%] top-[24%] h-1.5 w-3.5 rotate-[-24deg] bg-[#f3cf7a] group-hover:-translate-x-2.5 group-hover:-translate-y-2 group-hover:rotate-[-42deg] group-hover:opacity-95",
+    "right-[19%] top-[26%] h-1.5 w-3 rotate-[28deg] bg-[#f4f4f5] group-hover:translate-x-2.5 group-hover:-translate-y-2.5 group-hover:rotate-[48deg] group-hover:opacity-90",
+    "left-[24%] bottom-[25%] h-1.5 w-2.5 rotate-[18deg] bg-[#38bdf8] group-hover:-translate-x-3 group-hover:translate-y-1.5 group-hover:rotate-[36deg] group-hover:opacity-85",
+    "right-[22%] bottom-[24%] h-1.5 w-3.5 rotate-[-22deg] bg-[#fde68a] group-hover:translate-x-3 group-hover:translate-y-2 group-hover:rotate-[-46deg] group-hover:opacity-95",
+    "left-[36%] top-[18%] size-1.5 rotate-45 bg-[#fda4af] group-hover:-translate-x-1.5 group-hover:-translate-y-2.5 group-hover:opacity-85",
+    "right-[35%] bottom-[19%] size-1.5 rotate-45 bg-[#f4f4f5] group-hover:translate-x-1.5 group-hover:translate-y-2 group-hover:opacity-80",
+  ];
   return (
-    <div className="relative z-1 flex h-[76%] w-[82%] flex-col items-center justify-center overflow-hidden">
-      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 z-1 h-7 bg-gradient-to-b from-surface-sunken to-transparent" />
-      <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 z-1 h-7 bg-gradient-to-t from-surface-sunken to-transparent" />
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-x-4 top-1/2 h-8 -translate-y-1/2 border-y border-line-strong transition-colors duration-(--dur-base) ease-out group-hover:border-ink/40"
-      />
-      <div className="flex flex-col items-center transition-[translate] duration-(--dur-scene) ease-out group-hover:-translate-y-7">
-        <span className="flex h-7 items-center text-[12.5px] text-ink-faint">顾安</span>
-        <span className="flex h-7 items-center text-[12.5px] text-ink-faint">林屿</span>
-        <span className="flex h-7 items-center text-[15px] font-bold text-ink transition-[opacity,scale] duration-(--dur-gentle) ease-out group-hover:scale-[0.86] group-hover:opacity-35">
+    <div className="relative z-1 grid h-[76%] w-[86%] place-items-center overflow-hidden">
+      {/* 礼花箔片微点缀：常态极淡隐匿，悬停时从中心轻盈绽放 */}
+      {chips.map((cls, i) => (
+        <i
+          key={i}
+          aria-hidden
+          className={cn(
+            "pointer-events-none absolute rounded-[1px] opacity-25 transition-[translate,rotate,opacity] duration-(--dur-gentle) ease-out",
+            cls,
+          )}
+        />
+      ))}
+      <div className="relative grid place-items-center">
+        <span
+          style={{ WebkitTextStroke: "0.02em currentColor", paintOrder: "stroke fill" }}
+          className="col-start-1 row-start-1 text-[26px] font-black tracking-[0.06em] text-ink transition-[opacity,scale] duration-(--dur-base) ease-out group-hover:scale-90 group-hover:opacity-0"
+        >
           陈声
         </span>
-        <span className="flex h-7 scale-[0.86] items-center text-[15px] font-bold text-ink opacity-35 transition-[opacity,scale] duration-(--dur-gentle) ease-out group-hover:scale-100 group-hover:opacity-100">
+        <span
+          style={{ WebkitTextStroke: "0.02em currentColor", paintOrder: "stroke fill" }}
+          className="col-start-1 row-start-1 scale-110 text-[26px] font-black tracking-[0.06em] text-ink opacity-0 transition-[opacity,scale] duration-(--dur-base) ease-out group-hover:scale-100 group-hover:opacity-100"
+        >
           周起
         </span>
-        <span className="flex h-7 items-center text-[12.5px] text-ink-faint">沈溪</span>
       </div>
     </div>
   );

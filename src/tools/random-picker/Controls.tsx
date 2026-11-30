@@ -1,4 +1,4 @@
-import { Disc, FileUp, Orbit, RotateCcw, Sparkles, Users, Waves, Wind, Zap } from "lucide-react";
+import { FileUp, RotateCcw, Settings, Users } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { useIsMobile } from "~/shell/media";
 import { ControlGroup } from "~/shell/tool/ControlGroup";
@@ -7,25 +7,17 @@ import { cn } from "~/ui/lib/utils";
 import { Slider } from "~/ui/slider";
 import { Switch } from "~/ui/switch";
 import { Textarea } from "~/ui/textarea";
-import { EFFECTS, warmUpFxGpu, type EffectId } from "./gpu-fx";
+import { warmUpFxGpu } from "./gpu-fx";
 import { ROSTER_FILE_ACCEPT } from "./logic/import";
 import { NumberPopover } from "./NumberPopover";
 import { useSession, useSettings } from "./store";
 
-type TabId = "roster" | "fx";
+type TabId = "roster" | "settings";
 
 const TABS = [
   { id: "roster", label: "名单", icon: Users },
-  { id: "fx", label: "特效", icon: Sparkles },
+  { id: "settings", label: "设置", icon: Settings },
 ] as const;
-
-const EFFECT_ICONS: Record<EffectId, typeof Orbit> = {
-  orbital: Orbit,
-  aurora: Waves,
-  warp: Zap,
-  singularity: Disc,
-  minimal: Wind,
-};
 
 function RenderEngineRow({ onReset }: { onReset: () => void }) {
   const [gpu, setGpu] = useState<boolean | null>(null);
@@ -68,7 +60,7 @@ export function Controls({
   onReset: () => void;
 }) {
   const mobile = useIsMobile();
-  const { noRepeat, intervalMs, fontScale, effect, drumView } = useSettings();
+  const { noRepeat, intervalMs, fontScale, fxEnabled } = useSettings();
   const { namesText, picked } = useSession();
   const [tab, setTab] = useState<TabId>("roster");
   const fileRef = useRef<HTMLInputElement>(null);
@@ -195,7 +187,7 @@ export function Controls({
             <ControlGroup title="规则">
               <Switch label="抽过的人不再抽到" checked={noRepeat} onCheckedChange={(v) => useSettings.setState({ noRepeat: v })} />
               <Slider
-                label="滚动间隔"
+                label="切换间隔"
                 min={30}
                 max={150}
                 step={10}
@@ -207,39 +199,9 @@ export function Controls({
           </>
         ) : (
           <>
-            <ControlGroup title="WebGPU 舞台特效">
-              <div role="radiogroup" aria-label="舞台特效" className="grid gap-1.5">
-                {EFFECTS.map((ef) => {
-                  const Icon = EFFECT_ICONS[ef.id];
-                  const active = effect === ef.id;
-                  return (
-                    <button
-                      key={ef.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={active}
-                      onClick={() => useSettings.setState({ effect: ef.id })}
-                      className={cn(
-                        "focus-ring flex w-full cursor-pointer items-start gap-3 rounded-md border px-3 py-2.5 text-left transition-[background-color,border-color,color] duration-(--dur-quick) ease-out",
-                        active
-                          ? "border-line-strong bg-ink/[0.08] text-ink"
-                          : "border-transparent bg-transparent text-ink-muted hover:bg-mist hover:text-ink",
-                      )}
-                    >
-                      <Icon aria-hidden className={cn("mt-0.5 size-4 flex-none", active ? "text-ink" : "text-ink-faint")} />
-                      <span className="grid min-w-0 gap-0.5">
-                        <span className={cn("text-ui leading-snug", active ? "font-bold text-ink" : "text-ink/85")}>{ef.name}</span>
-                        <span className="text-micro leading-snug text-ink-faint">{ef.desc}</span>
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </ControlGroup>
-
-            <ControlGroup title="画面">
+            <ControlGroup title="舞台动效与显示">
+              <Switch label="礼花与加速动效" checked={fxEnabled} onCheckedChange={(v) => useSettings.setState({ fxEnabled: v })} />
               <Slider label="文字大小" min={50} max={200} step={10} unit="%" value={fontScale} onValueChange={(v) => useSettings.setState({ fontScale: v })} />
-              <Switch label="滚动滚筒景深" checked={drumView} onCheckedChange={(v) => useSettings.setState({ drumView: v })} />
               <RenderEngineRow onReset={onReset} />
             </ControlGroup>
           </>

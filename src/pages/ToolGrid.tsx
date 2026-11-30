@@ -45,12 +45,12 @@ function WatermarkStage() {
 /** 随机抽取微场景：与新版工具舞台完全一致——无横线特粗居中大字，悬停时原地利落切换人名并散开香槟金/铂银礼花微片。 */
 function RandomPickerStage() {
   const chips = [
-    "left-[18%] top-[24%] h-1.5 w-3.5 rotate-[-24deg] bg-[#f3cf7a] group-hover:-translate-x-2.5 group-hover:-translate-y-2 group-hover:rotate-[-42deg] group-hover:opacity-95",
-    "right-[19%] top-[26%] h-1.5 w-3 rotate-[28deg] bg-[#f4f4f5] group-hover:translate-x-2.5 group-hover:-translate-y-2.5 group-hover:rotate-[48deg] group-hover:opacity-90",
-    "left-[24%] bottom-[25%] h-1.5 w-2.5 rotate-[18deg] bg-[#38bdf8] group-hover:-translate-x-3 group-hover:translate-y-1.5 group-hover:rotate-[36deg] group-hover:opacity-85",
-    "right-[22%] bottom-[24%] h-1.5 w-3.5 rotate-[-22deg] bg-[#fde68a] group-hover:translate-x-3 group-hover:translate-y-2 group-hover:rotate-[-46deg] group-hover:opacity-95",
-    "left-[36%] top-[18%] size-1.5 rotate-45 bg-[#fda4af] group-hover:-translate-x-1.5 group-hover:-translate-y-2.5 group-hover:opacity-85",
-    "right-[35%] bottom-[19%] size-1.5 rotate-45 bg-[#f4f4f5] group-hover:translate-x-1.5 group-hover:translate-y-2 group-hover:opacity-80",
+    "left-[18%] top-[24%] h-1.5 w-3.5 rotate-[-24deg] bg-[#ffd644] group-hover:-translate-x-2.5 group-hover:-translate-y-2 group-hover:rotate-[-42deg] group-hover:opacity-95",
+    "right-[19%] top-[26%] h-1.5 w-3 rotate-[28deg] bg-[#ff5770] group-hover:translate-x-2.5 group-hover:-translate-y-2.5 group-hover:rotate-[48deg] group-hover:opacity-95",
+    "left-[24%] bottom-[25%] h-1.5 w-2.5 rotate-[18deg] bg-[#1fd1ff] group-hover:-translate-x-3 group-hover:translate-y-1.5 group-hover:rotate-[36deg] group-hover:opacity-90",
+    "right-[22%] bottom-[24%] h-1.5 w-3.5 rotate-[-22deg] bg-[#c270ff] group-hover:translate-x-3 group-hover:translate-y-2 group-hover:rotate-[-46deg] group-hover:opacity-95",
+    "left-[36%] top-[18%] size-1.5 rotate-45 bg-[#38f0b8] group-hover:-translate-x-1.5 group-hover:-translate-y-2.5 group-hover:opacity-90",
+    "right-[35%] bottom-[19%] size-1.5 rotate-45 bg-[#fff9eb] group-hover:translate-x-1.5 group-hover:translate-y-2 group-hover:opacity-90",
   ];
   return (
     <div className="relative z-1 grid h-[76%] w-[86%] place-items-center overflow-hidden">

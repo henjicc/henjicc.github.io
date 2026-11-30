@@ -71,7 +71,7 @@ template_version: 27
 
 ## 运行与验证
 
-- 长期开发服务（用户确认，2026-11-30）：改版迭代期间默认在本地启动 `npm run dev -- --port 5174 --strictPort`（http://localhost:5174/）供用户随时实时预览，确认效果后再推送 `main` 部署上线，不再每次改完都直接部署。
+- 长期开发服务（用户确认，2026-11-30）：改版迭代期间默认在本地启动 `npm run dev -- --host --port 5174 --strictPort`（http://localhost:5174/ 与 http://127.0.0.1:5174/ 双栈监听）供用户随时实时预览，确认效果后再推送 `main` 部署上线，不再每次改完都直接部署。
 - 先 `npm install`（Node ≥ 22.22；`.node-version` 写的是 24；Cloudflare Pages 用环境变量 `NODE_VERSION=24`）。命令：
   - `npm run dev`：本地开发网站（React Router 开发服务器）。
   - `npm run build:web`：构建网站到 `build/client/`（每个页面预渲染成 HTML，另生成 Cloudflare Pages 用的 `404.html`）；`npm run preview` 在 http://localhost:4173/ 预览构建结果。只有 Cloudflare Pages 上（`CF_PAGES=1`）会先拉取视频数据，本地构建不改快照。

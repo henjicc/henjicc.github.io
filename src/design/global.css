@@ -458,16 +458,23 @@
 }
 @keyframes winner-pop {
   0% {
-    opacity: 0.72;
-    transform: scale(1.13);
+    opacity: 0.78;
+    transform: scale(1.22);
+    text-shadow:
+      0 0 42px rgba(255, 224, 130, 0.85),
+      0 0 88px rgba(56, 189, 248, 0.45);
   }
-  58% {
+  42% {
     opacity: 1;
-    transform: scale(0.985);
+    transform: scale(0.965);
+    text-shadow:
+      0 0 28px rgba(255, 232, 160, 0.55),
+      0 0 56px rgba(255, 255, 255, 0.25);
   }
   100% {
     opacity: 1;
     transform: scale(1);
+    text-shadow: 0 0 18px rgba(255, 255, 255, 0.14);
   }
 }
 @keyframes fade-in {

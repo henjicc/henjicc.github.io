@@ -1,18 +1,32 @@
 import { Maximize, Minimize, Shuffle, Square } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useIsMobile } from "~/shell/media";
 import { Button } from "~/ui/button";
 import { IconButton } from "~/ui/icon-button";
 import { cn } from "~/ui/lib/utils";
-import { isFxGpuReadySync, mountCanvas2dFx, mountGpuFx, warmUpFxGpu, type FxController } from "./gpu-fx";
+import { isFxGpuReadySync, mountCanvas2dFx, mountGpuFx, warmUpFxGpu, type FxController, type ShakeCallback } from "./gpu-fx";
 
 type FxRendererMode = "pending" | "webgpu" | "2d";
 
-/** 全出血铺满舞台的 WebGPU 礼花与加速动效层（静止时 0% GPU 休眠，不可用时无缝回退 Canvas 2D）。 */
-function FxBackdrop({ enabled, running, revealKey }: { enabled: boolean; running: boolean; revealKey: number }) {
+/** 全出血铺满舞台的 WebGPU 礼花与加速动效层（静止时 0% GPU 休眠，支持三连爆同帧镜头震动回调）。 */
+function FxBackdrop({
+  enabled,
+  running,
+  revealKey,
+  onShake,
+}: {
+  enabled: boolean;
+  running: boolean;
+  revealKey: number;
+  onShake: ShakeCallback;
+}) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const ctrlRef = useRef<FxController | null>(null);
+  const shakeRef = useRef(onShake);
+  useLayoutEffect(() => {
+    shakeRef.current = onShake;
+  });
   const [mode, setMode] = useState<FxRendererMode>(() => {
     const ready = isFxGpuReadySync();
     return ready === undefined ? "pending" : ready ? "webgpu" : "2d";
@@ -40,7 +54,8 @@ function FxBackdrop({ enabled, running, revealKey }: { enabled: boolean; running
     c.width = w;
     c.height = h;
 
-    const ctrl = mode === "webgpu" ? mountGpuFx(c, enabled, () => setMode("2d")) : mountCanvas2dFx(c, enabled);
+    const forwardShake: ShakeCallback = (tx, ty, rot) => shakeRef.current(tx, ty, rot);
+    const ctrl = mode === "webgpu" ? mountGpuFx(c, enabled, forwardShake, () => setMode("2d")) : mountCanvas2dFx(c, enabled, forwardShake);
     if (!ctrl) {
       setMode("2d");
       return;
@@ -118,8 +133,15 @@ export function PickerStage({
   onClearPicked: () => void;
 }) {
   const mobile = useIsMobile();
+  const stageShakeRef = useRef<HTMLDivElement>(null);
   const last = picked.length - 1;
   const PrimaryIcon = running ? Square : Shuffle;
+
+  const handleShake = useCallback<ShakeCallback>((tx, ty, rot) => {
+    const el = stageShakeRef.current;
+    if (!el) return;
+    el.style.transform = tx === 0 && ty === 0 && rot === 0 ? "" : `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) rotate(${rot.toFixed(3)}deg)`;
+  }, []);
 
   // 按当前展示字数与画布尺寸精确计算字号，并锁死最大宽不超过 86cqw，确保 12 字以内永远单行舒展不换行
   const chars = visualChars(display);
@@ -131,9 +153,9 @@ export function PickerStage({
     : `calc(min(${(88 / Math.min(18, chars)).toFixed(2)}cqw, 16cqh) * ${fontScale / 100})`;
 
   return (
-    <div className="relative grid size-full min-h-0 place-items-center overflow-hidden [container-type:size]">
-      {/* WebGPU 满屏礼花与加速流光层 */}
-      <FxBackdrop enabled={fxEnabled} running={running} revealKey={revealKey} />
+    <div ref={stageShakeRef} className="relative grid size-full min-h-0 place-items-center overflow-hidden will-change-transform [container-type:size]">
+      {/* WebGPU 满屏三连爆礼花、加色光学辉光与加速流光层 */}
+      <FxBackdrop enabled={fxEnabled} running={running} revealKey={revealKey} onShake={handleShake} />
 
       {/* 纯净无框居中剧场：撑满整屏宽度，去掉上下横线，特粗大字居中悬浮 */}
       <div className="relative z-1 grid w-full content-center justify-items-center gap-10 px-6 text-center md:px-14">

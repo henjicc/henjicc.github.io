@@ -1,7 +1,8 @@
-import { Grid3x3, ImageIcon, LayoutGrid, Palette, Type } from "lucide-react";
+import { Grid3x3, ImageIcon, LayoutGrid, Palette, RotateCcw, Settings, Type } from "lucide-react";
 import { RadioGroup } from "radix-ui";
-import { useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { platform } from "~/platform";
+import { useIsMobile } from "~/shell/media";
 import { ControlGroup } from "~/shell/tool/ControlGroup";
 import { Button } from "~/ui/button";
 import { fieldBox } from "~/ui/input";
@@ -14,6 +15,8 @@ import { Switch } from "~/ui/switch";
 import { TextField } from "~/ui/text-field";
 import { Textarea } from "~/ui/textarea";
 import { chooseMarkImage, patchSettings, saveAsDefaults, setUnit, updateSettings } from "./actions";
+import { isWebGpuAvailable } from "./gpu-render";
+import { singleCenter } from "./logic/plan";
 import { LibraryFullError } from "./logic/presets";
 import {
   applyPosition,
@@ -32,7 +35,16 @@ import {
   type MarkSettings,
 } from "./logic/settings";
 import { libraryError, Presets } from "./Presets";
-import { useApp, useDraft, useLibrary } from "./store";
+import { useApp, useDraft, useLibrary, type ImageItem } from "./store";
+
+type TabId = "content" | "position" | "style" | "settings";
+
+const TABS = [
+  { id: "content", label: "内容", icon: Type },
+  { id: "position", label: "位置", icon: Grid3x3 },
+  { id: "style", label: "样式", icon: Palette },
+  { id: "settings", label: "设置", icon: Settings },
+] as const;
 
 // 水印颜色是用户要用的内容色，不是界面颜色
 const COLORS = [
@@ -50,27 +62,99 @@ const FORMATS: { value: ExportFormat; label: string }[] = [
   { value: "webp", label: "WebP" },
 ];
 
-function PositionGrid({ value, onChange }: { value: Cell | null; onChange: (cell: Cell) => void }) {
+function formatSigned(v: number) {
+  const rounded = Math.round(v * 10) / 10;
+  return rounded > 0 ? `+${rounded}%` : `${rounded}%`;
+}
+
+function PositionGrid({
+  cell,
+  offsetX,
+  offsetY,
+  rotation,
+  item,
+  onSelect,
+  onResetOffset,
+}: {
+  cell: Cell;
+  offsetX: number;
+  offsetY: number;
+  rotation: number;
+  item: ImageItem | null;
+  onSelect: (cell: Cell) => void;
+  onResetOffset: () => void;
+}) {
+  const hasOffset = offsetX !== 0 || offsetY !== 0;
+
+  // 在 16:10 构图框里同步反映真实偏移后的水印落点
+  const dot = useMemo(() => {
+    const w = item?.width ?? 1600;
+    const h = item?.height ?? 1000;
+    const rad = (rotation * Math.PI) / 180;
+    const c = singleCenter(w, h, w * 0.14, h * 0.08, rad, cell, offsetX, offsetY);
+    const clamp = (v: number) => Math.min(93, Math.max(7, v));
+    return { x: clamp((c.x / w) * 100), y: clamp((c.y / h) * 100) };
+  }, [item?.width, item?.height, rotation, cell, offsetX, offsetY]);
+
   return (
-    <RadioGroup.Root
-      aria-label="九宫格位置"
-      value={value ?? ""}
-      onValueChange={(v) => onChange(v as Cell)}
-      orientation="horizontal"
-      loop
-      className="grid w-[144px] grid-cols-3 gap-1.5"
-    >
-      {CELLS.map((cell) => (
-        <RadioGroup.Item
-          key={cell}
+    <div className="grid gap-2.5">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-baseline gap-2">
+          <span className="text-caption font-bold text-ink">{CELL_NAMES[cell]}</span>
+          <span className="font-num text-micro text-ink-muted tabular-nums">
+            {hasOffset ? `${formatSigned(offsetX)}, ${formatSigned(offsetY)}` : "无偏移"}
+          </span>
+        </div>
+        {hasOffset ? (
+          <Button size="sm" variant="ghost" className="h-7 px-2 text-micro" onClick={onResetOffset}>
+            <RotateCcw aria-hidden className="size-3" />
+            归零偏移
+          </Button>
+        ) : null}
+      </div>
+
+      <div className="relative aspect-[16/10] w-full overflow-hidden rounded-md border border-line-strong bg-[#090909]">
+        {/* 三分构图辅助线 */}
+        <span aria-hidden className="pointer-events-none absolute inset-y-0 left-1/3 w-px bg-line" />
+        <span aria-hidden className="pointer-events-none absolute inset-y-0 left-2/3 w-px bg-line" />
+        <span aria-hidden className="pointer-events-none absolute inset-x-0 top-1/3 h-px bg-line" />
+        <span aria-hidden className="pointer-events-none absolute inset-x-0 top-2/3 h-px bg-line" />
+
+        <RadioGroup.Root
+          aria-label="九宫格位置"
           value={cell}
-          aria-label={CELL_NAMES[cell]}
-          className="group grid h-9 cursor-pointer place-items-center rounded-sm border border-transparent bg-mist p-0 transition-colors duration-(--dur-quick) ease-out hover:bg-mist-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring data-[state=checked]:bg-ink/16"
+          onValueChange={(v) => onSelect(v as Cell)}
+          orientation="horizontal"
+          loop
+          className="relative grid size-full grid-cols-3 grid-rows-3"
         >
-          <i aria-hidden className="size-1.5 rounded-full bg-ink-faint transition-colors duration-(--dur-quick) group-data-[state=checked]:bg-ink" />
-        </RadioGroup.Item>
-      ))}
-    </RadioGroup.Root>
+          {CELLS.map((c) => (
+            <RadioGroup.Item
+              key={c}
+              value={c}
+              aria-label={CELL_NAMES[c]}
+              className="group grid cursor-pointer place-items-center border-0 bg-transparent p-0 transition-colors duration-(--dur-quick) ease-out hover:bg-mist focus-visible:z-1 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring data-[state=checked]:bg-ink/[0.08]"
+            >
+              <i
+                aria-hidden
+                className="size-1.5 rounded-full bg-ink-faint/50 transition-[background-color,scale] duration-(--dur-quick) ease-out group-hover:scale-125 group-hover:bg-ink-muted group-data-[state=checked]:bg-ink/35"
+              />
+            </RadioGroup.Item>
+          ))}
+        </RadioGroup.Root>
+
+        {/* 实时水印落点指示器（与画布直拖 1:1 同步） */}
+        <span
+          aria-hidden
+          style={{ left: `${dot.x}%`, top: `${dot.y}%`, rotate: `${Math.max(-60, Math.min(60, rotation))}deg` }}
+          className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 flex h-3 w-7 items-center justify-center rounded-[3px] border border-ink/80 bg-ink/25 shadow-[0_0_10px_rgba(255,255,255,0.22)]"
+        >
+          <span className="h-[2px] w-3.5 rounded-full bg-ink" />
+        </span>
+      </div>
+
+      <p className="m-0 text-micro text-ink-faint">在画布上按住水印可直接拖动，自动匹配就近九宫格并记录偏移</p>
+    </div>
   );
 }
 
@@ -200,141 +284,277 @@ function MarkImagePicker() {
   );
 }
 
-export function Controls({ settings }: { settings: MarkSettings }) {
+function RenderEngineRow() {
+  const [gpu, setGpu] = useState<boolean | null>(null);
+  useEffect(() => {
+    let live = true;
+    void isWebGpuAvailable().then((ok) => live && setGpu(ok));
+    return () => {
+      live = false;
+    };
+  }, []);
+  return (
+    <div className="flex items-center justify-between border-t border-line pt-4 text-caption">
+      <span className="text-ink-muted">渲染引擎</span>
+      <span className="inline-flex items-center gap-1.5 font-num text-ink-muted">
+        <i aria-hidden className={cn("size-1.5 rounded-full", gpu ? "bg-moss" : "bg-ink-faint")} />
+        {gpu === null ? "检测中" : gpu ? "WebGPU 加速" : "Canvas 2D"}
+      </span>
+    </div>
+  );
+}
+
+export function Controls({ settings, item }: { settings: MarkSettings; item: ImageItem | null }) {
   const { unit, useFilename, format, quality, defaults } = useApp();
+  const [tab, setTab] = useState<TabId>("content");
+  const mobile = useIsMobile();
+  const idPrefix = useId();
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+
   const s = settings;
   const tile = s.position === "tile";
   const sizeRange = SIZE_RANGE[unit];
 
+  function onTabKeyDown(e: React.KeyboardEvent, idx: number) {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    e.preventDefault();
+    const next = (idx + (e.key === "ArrowRight" ? 1 : -1) + TABS.length) % TABS.length;
+    setTab(TABS[next]!.id);
+    tabRefs.current[next]?.focus();
+  }
+
   return (
-    <>
-      <ControlGroup title="水印">
-        <Segmented
-          label="水印类型"
-          block
-          value={s.type}
-          onValueChange={(type) => patchSettings({ type })}
-          options={[
-            { value: "text", label: "文字", icon: Type },
-            { value: "image", label: "图片", icon: ImageIcon },
-          ]}
-        />
-        {s.type === "text" ? (
-          <div className="grid gap-2">
-            <label htmlFor="wm-text" className="text-ui text-ink">
-              水印文字
-            </label>
-            <Textarea id="wm-text" rows={3} className="min-h-24" value={s.text} maxLength={MAX_TEXT_LENGTH} spellCheck={false} onChange={(e) => patchSettings({ text: e.target.value })} />
-          </div>
-        ) : (
-          <MarkImagePicker />
+    <div className={cn(mobile ? "grid content-start gap-5" : "flex min-h-0 flex-1 flex-col")}>
+      {/* 顶部分类轻分页（无卡片框，仅底部细下划线指示当前分类） */}
+      <div
+        role="tablist"
+        aria-label="参数分类"
+        className={cn(
+          "flex flex-none items-stretch border-b border-line",
+          mobile ? "-mx-5 px-3" : "px-3",
         )}
-      </ControlGroup>
+      >
+        {TABS.map((t, i) => {
+          const active = tab === t.id;
+          const Icon = t.icon;
+          return (
+            <button
+              key={t.id}
+              ref={(el) => {
+                tabRefs.current[i] = el;
+              }}
+              id={`${idPrefix}-tab-${t.id}`}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              aria-controls={`${idPrefix}-panel-${t.id}`}
+              tabIndex={active ? 0 : -1}
+              onClick={() => setTab(t.id)}
+              onKeyDown={(e) => onTabKeyDown(e, i)}
+              className={cn(
+                "focus-ring relative flex h-11 flex-1 cursor-pointer items-center justify-center gap-1.5 border-0 bg-transparent px-1.5 text-[13px] transition-colors duration-(--dur-quick) ease-out select-none",
+                active ? "font-bold text-ink" : "text-ink-faint hover:text-ink-muted",
+              )}
+            >
+              <Icon aria-hidden className="size-3.5 flex-none" />
+              <span>{t.label}</span>
+              <span
+                aria-hidden
+                className={cn(
+                  "pointer-events-none absolute right-2 bottom-0 left-2 h-[2px] rounded-full bg-ink transition-[opacity,scale] duration-(--dur-quick) ease-out",
+                  active ? "scale-x-100 opacity-100" : "scale-x-50 opacity-0",
+                )}
+              />
+            </button>
+          );
+        })}
+      </div>
 
-      <ControlGroup title="位置">
-        <Segmented
-          label="排布方式"
-          block
-          value={tile ? "tile" : "grid"}
-          onValueChange={(v) => updateSettings(applyPosition(s, v === "tile" ? "tile" : "center"))}
-          options={[
-            { value: "grid", label: "九宫格", icon: Grid3x3 },
-            { value: "tile", label: "整张平铺", icon: LayoutGrid },
-          ]}
-        />
-        {tile ? null : <PositionGrid value={s.position === "tile" ? null : s.position} onChange={(cell) => updateSettings(applyPosition(s, cell))} />}
-        {/* 九宫格是在锚点基础上的偏移，平铺是整张网格的平移；标签写明方向，正数向右、向下 */}
-        <Slider label="向右偏移" editable unit="%" step={0.5} {...OFFSET_RANGE} value={s.offsetX} resetValue={0} onValueChange={(offsetX) => patchSettings({ offsetX })} />
-        <Slider label="向下偏移" editable unit="%" step={0.5} {...OFFSET_RANGE} value={s.offsetY} resetValue={0} onValueChange={(offsetY) => patchSettings({ offsetY })} />
-        {tile ? (
+      <div
+        id={`${idPrefix}-panel-${tab}`}
+        role="tabpanel"
+        aria-labelledby={`${idPrefix}-tab-${tab}`}
+        className={cn(mobile ? "grid content-start gap-6" : "grid min-h-0 flex-1 content-start gap-6 overflow-y-auto px-6 py-6")}
+      >
+        {tab === "content" ? (
           <>
-            <Slider label="水平间隔" editable unit="%" {...SPACING_RANGE} value={s.spacingX} resetValue={defaults.spacingX} onValueChange={(spacingX) => patchSettings({ spacingX })} />
-            <Slider label="垂直间隔" editable unit="%" {...SPACING_RANGE} value={s.spacingY} resetValue={defaults.spacingY} onValueChange={(spacingY) => patchSettings({ spacingY })} />
+            <ControlGroup title="水印类型">
+              <Segmented
+                label="水印类型"
+                block
+                value={s.type}
+                onValueChange={(type) => patchSettings({ type })}
+                options={[
+                  { value: "text", label: "文字", icon: Type },
+                  { value: "image", label: "图片", icon: ImageIcon },
+                ]}
+              />
+            </ControlGroup>
+
+            <ControlGroup title="水印内容">
+              {s.type === "text" ? (
+                <div className="grid gap-3">
+                  <label htmlFor="wm-text" className="sr-only">
+                    水印内容
+                  </label>
+                  <Textarea
+                    id="wm-text"
+                    rows={3}
+                    className="min-h-24"
+                    value={s.text}
+                    maxLength={MAX_TEXT_LENGTH}
+                    spellCheck={false}
+                    onChange={(e) => patchSettings({ text: e.target.value })}
+                  />
+                  <Switch label="用文件名作水印文字" checked={useFilename} onCheckedChange={(v) => useApp.setState({ useFilename: v })} />
+                </div>
+              ) : (
+                <MarkImagePicker />
+              )}
+            </ControlGroup>
           </>
         ) : null}
-      </ControlGroup>
 
-      <ControlGroup title="样式">
-        <Slider
-          label="大小"
-          editable
-          unit={unit === "percent" ? "%" : " px"}
-          {...sizeRange}
-          step={unit === "percent" ? 0.5 : 1}
-          value={s.size}
-          resetValue={Math.min(sizeRange.max, Math.max(sizeRange.min, defaults.size))}
-          onValueChange={(size) => patchSettings({ size })}
-        />
-        <Slider label="旋转" editable unit="°" {...ROTATION_RANGE} value={s.rotation} resetValue={defaults.rotation} onValueChange={(rotation) => patchSettings({ rotation })} />
-        <Slider
-          label="不透明度"
-          editable
-          unit="%"
-          min={10}
-          max={100}
-          value={Math.round(s.opacity * 100)}
-          resetValue={Math.round(defaults.opacity * 100)}
-          onValueChange={(v) => patchSettings({ opacity: v / 100 })}
-        />
-        {s.type === "text" ? (
+        {tab === "position" ? (
           <>
-            <ColorPicker value={s.color} onChange={(color) => patchSettings({ color })} />
-            <FontPicker font={s.font} onChange={(font) => patchSettings({ font })} />
+            <ControlGroup title="排布方式">
+              <Segmented
+                label="排布方式"
+                block
+                value={tile ? "tile" : "grid"}
+                onValueChange={(v) => updateSettings(applyPosition(s, v === "tile" ? "tile" : "center"))}
+                options={[
+                  { value: "grid", label: "九宫格", icon: Grid3x3 },
+                  { value: "tile", label: "整张平铺", icon: LayoutGrid },
+                ]}
+              />
+            </ControlGroup>
+
+            {tile ? (
+              <>
+                <ControlGroup title="平铺间距">
+                  <Slider label="水平间隔" editable unit="%" {...SPACING_RANGE} value={s.spacingX} resetValue={defaults.spacingX} onValueChange={(spacingX) => patchSettings({ spacingX })} />
+                  <Slider label="垂直间隔" editable unit="%" {...SPACING_RANGE} value={s.spacingY} resetValue={defaults.spacingY} onValueChange={(spacingY) => patchSettings({ spacingY })} />
+                </ControlGroup>
+                <ControlGroup title="网格偏移">
+                  <Slider label="向右偏移" editable unit="%" step={0.5} {...OFFSET_RANGE} value={s.offsetX} resetValue={0} onValueChange={(offsetX) => patchSettings({ offsetX })} />
+                  <Slider label="向下偏移" editable unit="%" step={0.5} {...OFFSET_RANGE} value={s.offsetY} resetValue={0} onValueChange={(offsetY) => patchSettings({ offsetY })} />
+                  <p className="m-0 text-micro text-ink-faint">在画布任意位置按住拖动，可无缝无限平移整张水印</p>
+                </ControlGroup>
+              </>
+            ) : (
+              <>
+                <ControlGroup title="九宫格位置">
+                  <PositionGrid
+                    cell={s.position === "tile" ? "center" : s.position}
+                    offsetX={s.offsetX}
+                    offsetY={s.offsetY}
+                    rotation={s.rotation}
+                    item={item}
+                    onSelect={(c) => updateSettings(applyPosition(s, c))}
+                    onResetOffset={() => patchSettings({ offsetX: 0, offsetY: 0 })}
+                  />
+                </ControlGroup>
+                <ControlGroup title="微调偏移">
+                  <Slider label="向右偏移" editable unit="%" step={0.5} {...OFFSET_RANGE} value={s.offsetX} resetValue={0} onValueChange={(offsetX) => patchSettings({ offsetX })} />
+                  <Slider label="向下偏移" editable unit="%" step={0.5} {...OFFSET_RANGE} value={s.offsetY} resetValue={0} onValueChange={(offsetY) => patchSettings({ offsetY })} />
+                </ControlGroup>
+              </>
+            )}
           </>
         ) : null}
-      </ControlGroup>
 
-      <Presets />
-
-      <ControlGroup title="导出">
-        {platform.kind === "toy" ? (
-          <p className="m-0 text-caption text-ink-muted">存到相册时统一存为 JPEG</p>
-        ) : (
+        {tab === "style" ? (
           <>
-            <Segmented label="导出格式" block value={format} onValueChange={(v) => useApp.setState({ format: v })} options={FORMATS} />
-            {format === "png" ? null : (
+            <ControlGroup title="外观">
               <Slider
-                label="质量"
+                label="大小"
+                editable
+                unit={unit === "percent" ? "%" : " px"}
+                {...sizeRange}
+                step={unit === "percent" ? 0.5 : 1}
+                value={s.size}
+                resetValue={Math.min(sizeRange.max, Math.max(sizeRange.min, defaults.size))}
+                onValueChange={(size) => patchSettings({ size })}
+              />
+              <Slider label="旋转" editable unit="°" {...ROTATION_RANGE} value={s.rotation} resetValue={defaults.rotation} onValueChange={(rotation) => patchSettings({ rotation })} />
+              <Slider
+                label="不透明度"
                 editable
                 unit="%"
                 min={10}
                 max={100}
-                step={5}
-                value={Math.round(quality * 100)}
-                resetValue={95}
-                onValueChange={(v) => useApp.setState({ quality: v / 100 })}
+                value={Math.round(s.opacity * 100)}
+                resetValue={Math.round(defaults.opacity * 100)}
+                onValueChange={(v) => patchSettings({ opacity: v / 100 })}
               />
-            )}
-          </>
-        )}
-      </ControlGroup>
+            </ControlGroup>
 
-      <ControlGroup title="偏好">
-        <div className="grid gap-2">
-          <span className="text-ui text-ink">大小按</span>
-          <Segmented
-            label="大小按"
-            block
-            value={unit}
-            onValueChange={setUnit}
-            options={[
-              { value: "percent", label: "图片宽度比例" },
-              { value: "px", label: "像素" },
-            ]}
-          />
-        </div>
-        <Switch label="用文件名作水印文字" checked={useFilename} onCheckedChange={(v) => useApp.setState({ useFilename: v })} />
-        <Button
-          size="sm"
-          className="justify-self-start"
-          onClick={() => {
-            saveAsDefaults();
-            toast.success("已把当前设置设为默认");
-          }}
-        >
-          设为默认
-        </Button>
-      </ControlGroup>
-    </>
+            {s.type === "text" ? (
+              <ControlGroup title="文字样式">
+                <ColorPicker value={s.color} onChange={(color) => patchSettings({ color })} />
+                <FontPicker font={s.font} onChange={(font) => patchSettings({ font })} />
+              </ControlGroup>
+            ) : null}
+          </>
+        ) : null}
+
+        {tab === "settings" ? (
+          <>
+            <Presets />
+
+            <ControlGroup title="导出">
+              {platform.kind === "toy" ? (
+                <p className="m-0 text-caption text-ink-muted">存到相册时统一存为 JPEG</p>
+              ) : (
+                <>
+                  <Segmented label="导出格式" block value={format} onValueChange={(v) => useApp.setState({ format: v })} options={FORMATS} />
+                  {format === "png" ? null : (
+                    <Slider
+                      label="质量"
+                      editable
+                      unit="%"
+                      min={10}
+                      max={100}
+                      step={5}
+                      value={Math.round(quality * 100)}
+                      resetValue={95}
+                      onValueChange={(v) => useApp.setState({ quality: v / 100 })}
+                    />
+                  )}
+                </>
+              )}
+            </ControlGroup>
+
+            <ControlGroup title="偏好">
+              <div className="grid gap-2">
+                <span className="text-ui text-ink">大小按</span>
+                <Segmented
+                  label="大小按"
+                  block
+                  value={unit}
+                  onValueChange={setUnit}
+                  options={[
+                    { value: "percent", label: "图片宽度比例" },
+                    { value: "px", label: "像素" },
+                  ]}
+                />
+              </div>
+              <Button
+                size="sm"
+                className="justify-self-start"
+                onClick={() => {
+                  saveAsDefaults();
+                  toast.success("已把当前设置设为默认");
+                }}
+              >
+                设为默认
+              </Button>
+              <RenderEngineRow />
+            </ControlGroup>
+          </>
+        ) : null}
+      </div>
+    </div>
   );
 }

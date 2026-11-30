@@ -88,6 +88,7 @@ test.describe("随机抽取的空格键", () => {
 test("滑块数值按 Esc 放弃输入", async ({ page }) => {
   await page.goto("/tools/watermark/");
   if (mobile(page)) await openSheet(page);
+  await page.getByRole("tab", { name: "样式" }).click();
   const field = page.getByRole("textbox", { name: "旋转数值" });
   await expect(field).toBeVisible();
   const original = await field.inputValue();

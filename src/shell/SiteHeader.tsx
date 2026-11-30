@@ -123,6 +123,7 @@ export function SiteHeader({ mode, tool, className }: { mode: HeaderMode; tool?:
         ) : null}
 
         <div className="ml-auto flex items-center gap-2">
+          {tool ? <div id="tool-header-actions" className="hidden items-center gap-2 md:flex" /> : null}
           {!tool && nav.length ? (
             <nav
               aria-label="主导航"

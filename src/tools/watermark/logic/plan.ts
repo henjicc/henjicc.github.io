@@ -1,6 +1,6 @@
-// 绘制方案：预览和每一种导出都只用这一个函数算水印画在哪，结果就不会不一致。
+// 绘制方案：预览、WebGPU 和每一种导出都只用这一个函数算水印画在哪，结果就不会不一致。
 // 坐标都是原图的像素；预览和缩小的导出由绘制方整体缩放，不重新计算。
-import { fontStack, SIZE_RANGE, type Cell, type MarkSettings, type SizeUnit } from "./settings";
+import { CELLS, fontStack, OFFSET_RANGE, SIZE_RANGE, type Cell, type MarkSettings, type SizeUnit } from "./settings";
 
 /** 量一行文字在给定 CSS 字体下的宽度。浏览器里用画布的 measureText，测试里传假的。 */
 export type Measure = (text: string, font: string) => number;
@@ -22,6 +22,13 @@ export type TextContent = {
 };
 export type ImageContent = { kind: "image"; markId: string; width: number; height: number };
 
+export type TileLayout = {
+  cellW: number;
+  cellH: number;
+  startX: number;
+  startY: number;
+};
+
 export type DrawPlan = {
   opacity: number;
   /** 弧度，每个水印绕自己的中心转。 */
@@ -31,6 +38,8 @@ export type DrawPlan = {
   content: TextContent | ImageContent;
   /** 每个水印中心的位置。 */
   centers: { x: number; y: number }[];
+  /** 仅平铺模式提供：与 centers 完全同源的周期参数，供 WebGPU 片元着色器无限平铺采样。 */
+  tile?: TileLayout;
 };
 
 export function fontCss(fontSize: number, family: string): string {
@@ -72,35 +81,130 @@ export function rotatedBounds(width: number, height: number, rotation: number) {
 /** 九宫格锚点离图片边缘的安全边距，按短边的比例：贴死边缘时字形的出头部分会被裁掉，看着也挤。 */
 export const SAFE_MARGIN = 0.03;
 
-/**
- * 单个水印：先按格子把外接框放到锚点（四边留安全边距），再按图片宽高的百分比偏移（向右、向下为正），
- * 最后夹紧，保证整个水印在图里。水印比图还大时放在正中。
- */
-export function singleCenter(canvasW: number, canvasH: number, boxW: number, boxH: number, rotation: number, cell: Cell, offsetX: number, offsetY: number) {
+/** 九宫格单个格子的基准锚点（不含偏移）。 */
+export function singleAnchor(canvasW: number, canvasH: number, boxW: number, boxH: number, rotation: number, cell: Cell) {
   const b = rotatedBounds(boxW, boxH, rotation);
   const margin = SAFE_MARGIN * Math.min(canvasW, canvasH);
   const anchor = (side: "start" | "middle" | "end", total: number, half: number) =>
     side === "start" ? margin + half : side === "end" ? total - margin - half : total / 2;
   const h = cell.endsWith("left") ? "start" : cell.endsWith("right") ? "end" : "middle";
   const v = cell.startsWith("top") ? "start" : cell.startsWith("bottom") ? "end" : "middle";
-  const x = anchor(h, canvasW, b.width / 2) + (offsetX / 100) * canvasW;
-  const y = anchor(v, canvasH, b.height / 2) + (offsetY / 100) * canvasH;
+  return { x: anchor(h, canvasW, b.width / 2), y: anchor(v, canvasH, b.height / 2) };
+}
+
+/**
+ * 单个水印：先按格子把外接框放到锚点（四边留安全边距），再按图片宽高的百分比偏移（向右、向下为正），
+ * 最后夹紧，保证整个水印在图里。水印比图还大时放在正中。
+ */
+export function singleCenter(canvasW: number, canvasH: number, boxW: number, boxH: number, rotation: number, cell: Cell, offsetX: number, offsetY: number) {
+  const b = rotatedBounds(boxW, boxH, rotation);
+  const base = singleAnchor(canvasW, canvasH, boxW, boxH, rotation, cell);
+  const x = base.x + (offsetX / 100) * canvasW;
+  const y = base.y + (offsetY / 100) * canvasH;
   const clamp = (val: number, half: number, total: number) => (half * 2 >= total ? total / 2 : Math.min(total - half, Math.max(half, val)));
   return { x: clamp(x, b.width / 2, canvasW), y: clamp(y, b.height / 2, canvasH) };
 }
 
 /**
- * 平铺：每格是水印框加上间隔，位移按图片尺寸的百分比平移整张网格（向右、向下为正）。
- * 两个方向的间隔都按水印较长的一边算：文字水印又宽又扁，按各自的边算的话行距会挤成一条条斜线。
- * 位移先对格子取模，网格平移多远都铺满整张图；四边各多铺两格，转过的水印也盖得到角落。
+ * 画布直拖反算：给定水印目标中心点 (cx, cy)，自动匹配距离最近的九宫格锚点，并算出相对该锚点的偏移百分比。
+ * 同时返回磁性吸附的参考线坐标（单位 0..1），拖到接近中线或锚点时轻微吸附。
  */
-export function tileCenters(canvasW: number, canvasH: number, boxW: number, boxH: number, spacingX: number, spacingY: number, offsetX: number, offsetY: number) {
+export function matchAnchorFromCenter(
+  canvasW: number,
+  canvasH: number,
+  boxW: number,
+  boxH: number,
+  rotation: number,
+  rawX: number,
+  rawY: number,
+  snap = true,
+): { cell: Cell; offsetX: number; offsetY: number; snapX: number | null; snapY: number | null } {
+  const b = rotatedBounds(boxW, boxH, rotation);
+  const clamp = (val: number, half: number, total: number) => (half * 2 >= total ? total / 2 : Math.min(total - half, Math.max(half, val)));
+  let cx = clamp(rawX, b.width / 2, canvasW);
+  let cy = clamp(rawY, b.height / 2, canvasH);
+
+  let bestCell: Cell = "center";
+  let bestAnchor = singleAnchor(canvasW, canvasH, boxW, boxH, rotation, "center");
+  let bestDist = Infinity;
+  for (const cell of CELLS) {
+    const a = singleAnchor(canvasW, canvasH, boxW, boxH, rotation, cell);
+    const d = (a.x - cx) ** 2 + (a.y - cy) ** 2;
+    if (d < bestDist) {
+      bestDist = d;
+      bestCell = cell;
+      bestAnchor = a;
+    }
+  }
+
+  let snapX: number | null = null;
+  let snapY: number | null = null;
+  if (snap) {
+    if (Math.abs(cx - bestAnchor.x) < canvasW * 0.015) {
+      cx = bestAnchor.x;
+      snapX = bestAnchor.x / canvasW;
+    }
+    if (Math.abs(cy - bestAnchor.y) < canvasH * 0.018) {
+      cy = bestAnchor.y;
+      snapY = bestAnchor.y / canvasH;
+    }
+  }
+
+  const roundHalf = (v: number) => Math.round(v * 2) / 2;
+  const clampOffset = (v: number) => Math.min(OFFSET_RANGE.max, Math.max(OFFSET_RANGE.min, roundHalf(v))) || 0;
+  return {
+    cell: bestCell,
+    offsetX: clampOffset(((cx - bestAnchor.x) / canvasW) * 100),
+    offsetY: clampOffset(((cy - bestAnchor.y) / canvasH) * 100),
+    snapX,
+    snapY,
+  };
+}
+
+/** 平铺网格的水平与垂直视觉重复周期（占图片宽高的百分比）。垂直隔行错半格，完整周期为 2 格高。 */
+export function tilePeriodPercent(canvasW: number, canvasH: number, boxW: number, boxH: number, spacingX: number, spacingY: number) {
+  const unit = Math.max(boxW, boxH) / 100;
+  const cellW = Math.max(1, boxW + spacingX * unit);
+  const cellH = Math.max(1, boxH + spacingY * unit);
+  return {
+    periodX: (cellW / canvasW) * 100,
+    periodY: ((2 * cellH) / canvasH) * 100,
+  };
+}
+
+/**
+ * 无限平铺拖拽时的周期折返：按视觉周期把任意远的拖拽偏移折返进 [-100, 100]（兼容存储范围），
+ * 视觉上完全无缝连续，没有任何拖拽边界墙。
+ */
+export function wrapTileOffset(value: number, periodPercent: number): number {
+  if (!Number.isFinite(value)) return 0;
+  if (periodPercent > 0 && periodPercent <= 100) {
+    let v = value;
+    while (v > OFFSET_RANGE.max) v -= periodPercent;
+    while (v < OFFSET_RANGE.min) v += periodPercent;
+    return Math.round(v * 2) / 2 || 0;
+  }
+  return Math.min(OFFSET_RANGE.max, Math.max(OFFSET_RANGE.min, Math.round(value * 2) / 2)) || 0;
+}
+
+export function tileGrid(canvasW: number, canvasH: number, boxW: number, boxH: number, spacingX: number, spacingY: number, offsetX: number, offsetY: number): TileLayout {
   const unit = Math.max(boxW, boxH) / 100;
   const cellW = Math.max(1, boxW + spacingX * unit);
   const cellH = Math.max(1, boxH + spacingY * unit);
   const mod = (v: number, m: number) => ((v % m) + m) % m;
+  // 垂直按 2*cellH 取模，确保跨周期时奇偶行砖块错位完全连续无跳动
   const startX = mod((offsetX / 100) * canvasW, cellW) - 2 * cellW;
-  const startY = mod((offsetY / 100) * canvasH, cellH) - 2 * cellH;
+  const startY = mod((offsetY / 100) * canvasH, 2 * cellH) - 2 * cellH;
+  return { cellW, cellH, startX, startY };
+}
+
+/**
+ * 平铺：每格是水印框加上间隔，位移按图片尺寸的百分比平移整张网格（向右、向下为正）。
+ * 两个方向的间隔都按水印较长的一边算：文字水印又宽又扁，按各自的边算的话行距会挤成一条条斜线。
+ * 位移先对周期取模，网格平移多远都铺满整张图；四边各多铺两格，转过的水印也盖得到角落。
+ */
+export function tileCenters(canvasW: number, canvasH: number, boxW: number, boxH: number, spacingX: number, spacingY: number, offsetX: number, offsetY: number) {
+  const { cellW, cellH, startX, startY } = tileGrid(canvasW, canvasH, boxW, boxH, spacingX, spacingY, offsetX, offsetY);
   const centers: { x: number; y: number }[] = [];
   let row = 0;
   for (let y = startY; y < canvasH + 2 * cellH; y += cellH, row++) {
@@ -139,9 +243,11 @@ export function planWatermark(
     box = { width: layout.width, height: layout.height };
     content = { kind: "text", family, fontSize, color: s.color, lines: layout.lines };
   }
-  const centers =
-    s.position === "tile"
-      ? tileCenters(image.width, image.height, box.width, box.height, s.spacingX, s.spacingY, s.offsetX, s.offsetY)
-      : [singleCenter(image.width, image.height, box.width, box.height, rotation, s.position, s.offsetX, s.offsetY)];
+  if (s.position === "tile") {
+    const tile = tileGrid(image.width, image.height, box.width, box.height, s.spacingX, s.spacingY, s.offsetX, s.offsetY);
+    const centers = tileCenters(image.width, image.height, box.width, box.height, s.spacingX, s.spacingY, s.offsetX, s.offsetY);
+    return { opacity: s.opacity, rotation, box, content, centers, tile };
+  }
+  const centers = [singleCenter(image.width, image.height, box.width, box.height, rotation, s.position, s.offsetX, s.offsetY)];
   return { opacity: s.opacity, rotation, box, content, centers };
 }

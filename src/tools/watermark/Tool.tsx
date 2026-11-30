@@ -1,11 +1,8 @@
-import { Download, ImagePlus } from "lucide-react";
+import { Download } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { platform } from "~/platform";
-import { useIsMobile } from "~/shell/media";
 import { useStoresHydrated } from "~/shell/tool/persist";
 import { ToolShell } from "~/shell/tool/ToolShell";
-import { Button } from "~/ui/button";
-import { IconButton } from "~/ui/icon-button";
 import { toast } from "~/ui/sonner";
 import { addFiles, factoryReset, isFactoryApp, resetToDefaults, targets, toggleSelectAll } from "./actions";
 import { Controls } from "./Controls";
@@ -23,8 +20,17 @@ function isImageFile(f: File) {
   return f.type.startsWith("image/") || isHeic(f.type, f.name);
 }
 
-function formatBytes(n: number) {
-  return n >= 1024 * 1024 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
+function clipboardImages(data: DataTransfer | null): File[] {
+  if (!data) return [];
+  const fromFiles = Array.from(data.files).filter(isImageFile);
+  if (fromFiles.length) return fromFiles;
+  const out: File[] = [];
+  for (const item of Array.from(data.items)) {
+    if (item.kind !== "file") continue;
+    const f = item.getAsFile();
+    if (f && isImageFile(f)) out.push(f);
+  }
+  return out;
 }
 
 async function openFiles(files: readonly File[]) {
@@ -65,7 +71,6 @@ function isEditable(target: EventTarget | null) {
 
 export default function Watermark() {
   const ready = useStoresHydrated(persistedStores);
-  const mobile = useIsMobile();
   const settings = useDraft((d) => d.current);
   const unit = useApp((a) => a.unit);
   const { images, currentId, selected } = useSession();
@@ -129,8 +134,8 @@ export default function Watermark() {
         clearTimeout(doneTimer.current);
         doneTimer.current = setTimeout(() => setDone(false), DONE_MS);
       }
-      const count = r.kind === "album" ? r.saved.length : r.count;
-      if (r.scaled) toast(r.scaled === 1 && count === 1 ? "图片太大，已按比例缩小后导出" : `有 ${r.scaled} 张图太大，已按比例缩小后导出`);
+      const savedCount = r.kind === "album" ? r.saved.length : r.count;
+      if (r.scaled) toast(r.scaled === 1 && savedCount === 1 ? "图片太大，已按比例缩小后导出" : `有 ${r.scaled} 张图太大，已按比例缩小后导出`);
     } catch (error) {
       toast.error(error instanceof Error && /[一-龥]/.test(error.message) ? error.message : "导出失败，再试一次");
     } finally {
@@ -138,7 +143,7 @@ export default function Watermark() {
     }
   }
 
-  // 整页接受拖放和粘贴图片
+  // 整页接受拖放和粘贴图片；焦点在输入框里或剪贴板里不是图片时静默忽略
   useEffect(() => {
     const hasFiles = (e: DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes("Files");
     const over = (e: DragEvent) => {
@@ -156,7 +161,8 @@ export default function Watermark() {
       void openFiles(Array.from(e.dataTransfer?.files ?? []));
     };
     const paste = (e: ClipboardEvent) => {
-      const files = Array.from(e.clipboardData?.files ?? []).filter(isImageFile);
+      if (isEditable(e.target)) return;
+      const files = clipboardImages(e.clipboardData);
       if (!files.length) return;
       e.preventDefault();
       void openFiles(files);
@@ -204,25 +210,15 @@ export default function Watermark() {
         ? { label: `重试没存上的 ${retryItems.length} 张`, icon: Download, onClick: () => void runExport(retryItems) }
         : { label: done ? "已导出" : exportLabel, icon: Download, onClick: () => void runExport(), done };
 
-  const addButton = images.length ? (
-    mobile ? (
-      <IconButton icon={ImagePlus} label="添加图片" size="lg" variant="secondary" onClick={() => fileInput.current?.click()} />
-    ) : (
-      <Button onClick={() => fileInput.current?.click()}>
-        <ImagePlus aria-hidden />
-        添加图片
-      </Button>
-    )
-  ) : null;
-
   return (
     <>
       <ToolShell
         tool={meta}
         ready={ready}
-        immersive
+        headerToolbar
+        flushControls
         dragOver={dragOver}
-        controls={<Controls settings={settings} />}
+        controls={<Controls settings={settings} item={current} />}
         summary={summarize(settings, mark?.name, images.length)}
         stage={
           <Stage
@@ -234,19 +230,6 @@ export default function Watermark() {
             onPaste={() => void pasteFromClipboard()}
           />
         }
-        status={
-          current ? (
-            <>
-              <span className="max-w-[16ch] truncate">{current.name}</span>
-              <span>
-                {current.width} × {current.height}
-              </span>
-              <span>{formatBytes(current.size)}</span>
-              {images.length > 1 ? <span>共 {images.length} 张</span> : null}
-            </>
-          ) : null
-        }
-        actions={addButton}
         primary={primary}
         onReset={() => {
           const n = resetToDefaults();

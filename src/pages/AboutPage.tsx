@@ -47,7 +47,7 @@ export function AboutPage({ profile }: { profile: VideosFile["profile"] }) {
         <section className="grid gap-2 border-t border-line pt-6 text-caption text-ink-muted">
           <h2 className="m-0 text-ui font-semibold text-ink">开源许可</h2>
           <p className="m-0">
-            水印工具用{" "}
+            加个水印用{" "}
             <a href="https://github.com/hoppergee/heic-to" target="_blank" rel="noreferrer" className="focus-ring rounded-xs text-sky-text underline-offset-2 hover:underline">
               heic-to
             </a>

@@ -7,6 +7,7 @@ import { chooseOutputFormat, fitPixels, isHeic, outputFileName, zipFileName } fr
 import type { Mark } from "./logic/presets";
 import type { AppSettings } from "./logic/settings";
 import { decodeAt, exportLimits, loadMark } from "./image";
+import { renderWatermarkedGpu } from "./gpu-render";
 import { drawWatermarked, planFor } from "./render";
 import type { ImageItem } from "./store";
 
@@ -29,7 +30,9 @@ async function renderFull(item: ImageItem, app: AppSettings, marks: Readonly<Rec
     canvas.height = size.height;
     const ctx = canvas.getContext("2d");
     if (!ctx) throw new Error("图片太大，浏览器画不出来，换小一点的图再试");
-    drawWatermarked(ctx, decoded.source, plan, size.width / item.width, markImage, opaque ? "#ffffff" : undefined);
+    const bg = opaque ? "#ffffff" : undefined;
+    const gpuOk = await renderWatermarkedGpu(ctx, decoded.source, plan, size.width / item.width, markImage, bg);
+    if (!gpuOk) drawWatermarked(ctx, decoded.source, plan, size.width / item.width, markImage, bg);
     return { canvas, width: size.width, height: size.height, scaled: size.scale < 1 };
   } finally {
     decoded.release();

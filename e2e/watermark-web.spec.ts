@@ -36,10 +36,13 @@ test("加文字和图片水印，单张导出 PNG，多张打包成 ZIP", async 
 
   await page.locator("input[type=file][multiple]").setInputFiles([await syntheticPng(page, "蓝色.png", 640, 400, 210), await syntheticPng(page, "橙色.png", 300, 500, 30)]);
   await expect(page.getByRole("img", { name: "预览：橙色.png" })).toBeVisible();
-  await expect(page.getByRole("list", { name: "已打开的图片" }).getByRole("button")).toHaveCount(2);
+  await expect(page.getByRole("list", { name: "已打开的图片" }).getByRole("listitem")).toHaveCount(2);
+  await expect(page.getByRole("button", { name: "添加图片" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "全屏" })).toHaveCount(0);
 
   await openSettings(page, isMobile);
-  await page.getByRole("textbox", { name: "水印文字" }).fill("测试水印");
+  await page.getByRole("textbox", { name: "水印内容" }).fill("测试水印");
+  await page.getByRole("tab", { name: "位置" }).click();
   await page.getByRole("radio", { name: "右下" }).click();
 
   // 单张：PNG 原图按“自动”出 PNG
@@ -50,6 +53,7 @@ test("加文字和图片水印，单张导出 PNG，多张打包成 ZIP", async 
 
   // 图片水印
   await openSettings(page, isMobile);
+  await page.getByRole("tab", { name: "内容" }).click();
   await page.getByRole("radio", { name: "图片", exact: true }).click();
   await page.locator("input[type=file][accept='image/*,.svg']").setInputFiles(await syntheticPng(page, "标志.png", 120, 60, 120));
   await expect(page.getByText("标志.png", { exact: true })).toBeVisible();
@@ -64,6 +68,10 @@ test("加文字和图片水印，单张导出 PNG，多张打包成 ZIP", async 
   const files = unzipSync(new Uint8Array(await readFile((await download.path())!)));
   expect(Object.keys(files).sort()).toEqual(["watermarked-橙色.png", "watermarked-蓝色.png"]);
   for (const data of Object.values(files)) expect([...data.subarray(1, 4)]).toEqual([0x50, 0x4e, 0x47]);
+
+  // 胶卷缩略图悬停右上角 × 可直接移除图片
+  await page.getByRole("button", { name: "移除 橙色.png" }).click({ force: true });
+  await expect(page.getByRole("list", { name: "已打开的图片" }).getByRole("listitem")).toHaveCount(1);
 });
 
 test("JPEG 导出带上原图的拍摄信息，像素按方向摆正", async ({ page }) => {
@@ -137,6 +145,7 @@ test("本机存储满了时，预设不显示成已保存", async ({ page, isMob
     };
   });
   await openSettings(page, isMobile);
+  await page.getByRole("tab", { name: "设置" }).click();
   await page.getByRole("button", { name: "保存当前设置" }).click();
   await page.getByRole("textbox", { name: "预设名称" }).fill("满了");
   await page.getByRole("button", { name: "保存", exact: true }).click();

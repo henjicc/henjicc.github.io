@@ -42,6 +42,10 @@ export type ToolShellProps = {
   onImmersiveChange?: (on: boolean) => void;
   /** 设置还没从存储里读出来时传 false，先不显示控件和舞台内容，免得默认值闪一下。 */
   ready?: boolean;
+  /** 桌面端将主操作与重置移至顶栏右上角，取消右侧底栏，把全部纵向空间留给画布。 */
+  headerToolbar?: boolean;
+  /** 左侧参数栏自带顶部分类条时设为 true，取消外层 padding 让分类条贴顶对齐。 */
+  flushControls?: boolean;
 };
 
 export type ToolLayoutProps = ToolShellProps & {

@@ -28,7 +28,7 @@ test.beforeEach(async ({ page }) => {
 
 test("选图后存到相册，自己弹出提示；重载后设置还在", async ({ page }) => {
   await page.goto("index.html");
-  await page.getByRole("link", { name: /水印工具/ }).click();
+  await page.getByRole("link", { name: /加个水印/ }).click();
   await expect(page).toHaveURL(/#\/tools\/watermark$/);
   await expect(page.getByRole("button", { name: "打开图片" })).toBeEnabled();
 
@@ -53,11 +53,11 @@ test("选图后存到相册，自己弹出提示；重载后设置还在", async
   // 抽屉里改文字（存本机）和偏好（存云存储），重载后都还在
   const handle = page.getByRole("button", { name: /· \d+%/ });
   await handle.click();
-  await page.getByRole("textbox", { name: "水印文字" }).fill("重载后还在");
+  await page.getByRole("textbox", { name: "水印内容" }).fill("重载后还在");
   await page.getByRole("switch", { name: "用文件名作水印文字" }).click();
   await page.reload();
   await page.getByRole("button", { name: /重载后还在/ }).click();
-  await expect(page.getByRole("textbox", { name: "水印文字" })).toHaveValue("重载后还在");
+  await expect(page.getByRole("textbox", { name: "水印内容" })).toHaveValue("重载后还在");
   await expect(page.getByRole("switch", { name: "用文件名作水印文字" })).toBeChecked();
 });
 
@@ -80,7 +80,7 @@ test("批量存相册有几张没存上：汇总结果，只重试没存上的",
   await page
     .locator("input[type=file][multiple]")
     .setInputFiles([await syntheticPng(page, "一.png", 0), await syntheticPng(page, "二.png", 120), await syntheticPng(page, "三.png", 240)]);
-  await expect(page.getByRole("list", { name: "已打开的图片" }).getByRole("button")).toHaveCount(3);
+  await expect(page.getByRole("list", { name: "已打开的图片" }).getByRole("listitem")).toHaveCount(3);
 
   // 第 2 次存相册失败：平台层弹出那张图让用户长按保存，第 3 张没再处理
   await page.evaluate(() => (window as unknown as { __failCalls: Set<number> }).__failCalls.add(2));
@@ -102,7 +102,7 @@ test("重试轮里只剩最后一张又没存上：仍然只重试这一张，�
   await page
     .locator("input[type=file][multiple]")
     .setInputFiles([await syntheticPng(page, "一.png", 0), await syntheticPng(page, "二.png", 120), await syntheticPng(page, "三.png", 240)]);
-  await expect(page.getByRole("list", { name: "已打开的图片" }).getByRole("button")).toHaveCount(3);
+  await expect(page.getByRole("list", { name: "已打开的图片" }).getByRole("listitem")).toHaveCount(3);
 
   // 第 2 次失败（首轮存 1 张），第 4 次失败（重试轮存上第 2 张、第 3 张没存上），第 5 次失败（重试最后一张又失败）
   await page.evaluate(() => {

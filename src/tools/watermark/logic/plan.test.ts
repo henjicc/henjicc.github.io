@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { planWatermark, resolveFontSize, resolveImageMarkSize, singleCenter, tileCenters, type Measure } from "./plan";
+import {
+  matchAnchorFromCenter,
+  planWatermark,
+  resolveFontSize,
+  resolveImageMarkSize,
+  singleCenter,
+  tileCenters,
+  tilePeriodPercent,
+  wrapTileOffset,
+  type Measure,
+} from "./plan";
 import { FACTORY_MARK, applyPosition, type MarkSettings } from "./settings";
 
 // 假的量宽：每个字符宽度等于字号的 0.5 倍（字号从 CSS 字体串里取）
@@ -113,5 +123,35 @@ describe("绘制方案", () => {
     expect(big.box.width / 4).toBeCloseTo(small.box.width);
     expect(big.centers[0]!.x / 4).toBeCloseTo(small.centers[0]!.x);
     expect(big.centers[0]!.y / 4).toBeCloseTo(small.centers[0]!.y);
+  });
+});
+
+describe("画布直拖反算与无限平铺折返", () => {
+  it("拖到靠近左上或右下时自动匹配对应九宫格，并能精确还原回拖拽坐标", () => {
+    const m = matchAnchorFromCenter(1000, 500, 100, 50, 0, 145, 70, false);
+    expect(m.cell).toBe("top-left");
+    const restored = singleCenter(1000, 500, 100, 50, 0, m.cell, m.offsetX, m.offsetY);
+    expect(restored.x).toBeCloseTo(145, 0);
+    expect(restored.y).toBeCloseTo(70, 0);
+  });
+  it("拖到接近正中时触发磁性吸附，偏移归零", () => {
+    const m = matchAnchorFromCenter(1000, 500, 100, 50, 0, 504, 253, true);
+    expect(m.cell).toBe("center");
+    expect(m.offsetX).toBe(0);
+    expect(m.offsetY).toBe(0);
+    expect(m.snapX).toBeCloseTo(0.5);
+    expect(m.snapY).toBeCloseTo(0.5);
+  });
+  it("平铺无限偏移超出 ±100% 时按视觉周期折返，画出的网格位置完全不变", () => {
+    const { periodX, periodY } = tilePeriodPercent(1000, 500, 100, 50, 100, 100);
+    const wrappedX = wrapTileOffset(135, periodX);
+    const wrappedY = wrapTileOffset(-145, periodY);
+    expect(wrappedX).toBeGreaterThanOrEqual(-100);
+    expect(wrappedX).toBeLessThanOrEqual(100);
+    expect(wrappedY).toBeGreaterThanOrEqual(-100);
+    expect(wrappedY).toBeLessThanOrEqual(100);
+    expect(tileCenters(1000, 500, 100, 50, 100, 100, wrappedX, wrappedY)).toEqual(
+      tileCenters(1000, 500, 100, 50, 100, 100, 135, -145),
+    );
   });
 });

@@ -62,6 +62,15 @@ export function createWebPlatform(): Platform {
         return { kind: "empty" };
       }
     },
+    async readClipboardText() {
+      if (!navigator.clipboard?.readText) return null;
+      try {
+        const text = await navigator.clipboard.readText();
+        return text || null;
+      } catch {
+        return null;
+      }
+    },
     storage: {
       settings: localStore,
       local: localStore,

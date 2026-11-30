@@ -6,6 +6,7 @@ import type { ApiConfig } from "./logic/api";
 import type { ExportFormat } from "./logic/files";
 import type { PromptTemplate } from "./logic/prompt";
 import { stopProcessing, type QueueItem } from "./logic/queue";
+import { createRuleStep, type RuleStep } from "./logic/rules";
 import meta from "./meta";
 
 // 模型名不预填：哪个模型能用取决于用户的接口，写死一个名字很快就会过时
@@ -21,14 +22,63 @@ export function newId(): string {
   return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 }
 
-type Settings = { activeConfigId: string; activeTemplateId: string; exportFormat: ExportFormat };
-export const DEFAULT_SETTINGS: Settings = { activeConfigId: DEFAULT_CONFIG.id, activeTemplateId: DEFAULT_TEMPLATE.id, exportFormat: "txt" };
+export function defaultLocalSteps(): RuleStep[] {
+  return [createRuleStep("regex", "starter-regex")];
+}
+
+type Settings = {
+  activeConfigId: string;
+  activeTemplateId: string;
+  exportFormat: ExportFormat;
+  exportSuffix: string;
+  preCleanBeforeAi: boolean;
+};
+
+export const DEFAULT_SETTINGS: Settings = {
+  activeConfigId: DEFAULT_CONFIG.id,
+  activeTemplateId: DEFAULT_TEMPLATE.id,
+  exportFormat: "txt",
+  exportSuffix: "_processed",
+  preCleanBeforeAi: false,
+};
 
 export const useSettings = create<Settings>()(
   persist(() => ({ ...DEFAULT_SETTINGS }), {
     name: "settings",
-    version: 1,
+    version: 2,
     storage: toolStorage<Settings>(meta.id, "settings"),
+    merge: (persisted, current) => {
+      const p = (persisted ?? {}) as Partial<Settings>;
+      return {
+        ...current,
+        activeConfigId: typeof p.activeConfigId === "string" ? p.activeConfigId : current.activeConfigId,
+        activeTemplateId: typeof p.activeTemplateId === "string" ? p.activeTemplateId : current.activeTemplateId,
+        exportFormat: p.exportFormat === "keep" || p.exportFormat === "txt" || p.exportFormat === "md" ? p.exportFormat : current.exportFormat,
+        exportSuffix: typeof p.exportSuffix === "string" ? p.exportSuffix : current.exportSuffix,
+        preCleanBeforeAi: typeof p.preCleanBeforeAi === "boolean" ? p.preCleanBeforeAi : current.preCleanBeforeAi,
+      };
+    },
+  }),
+);
+
+/** 纯本地规则流水线配置，存本机随时复用。 */
+type LocalRulesState = {
+  steps: RuleStep[];
+  activePresetId: string | null;
+};
+
+export const useLocalRules = create<LocalRulesState>()(
+  persist((): LocalRulesState => ({ steps: defaultLocalSteps(), activePresetId: null }), {
+    name: "local-rules",
+    version: 1,
+    storage: toolStorage<LocalRulesState>(meta.id, "local"),
+    merge: (persisted, current) => {
+      const p = (persisted ?? {}) as Partial<LocalRulesState>;
+      return {
+        steps: Array.isArray(p.steps) ? p.steps : current.steps,
+        activePresetId: typeof p.activePresetId === "string" || p.activePresetId === null ? p.activePresetId : current.activePresetId,
+      };
+    },
   }),
 );
 
@@ -97,10 +147,11 @@ export async function syncKeysFromStorage(event: Pick<StorageEvent, "key">): Pro
   else useKeys.setState({ keys: {}, remember: false });
 }
 
-/** 这一次打开的文件和结果，只在内存里（旧版也不保存）。 */
-type Session = { items: QueueItem[]; running: boolean; runIds: string[]; concurrency: number };
+/** 这一次打开的文件、当前模式和结果，只在内存里（旧版也不保存）。 */
+export type BatchModeTab = "local" | "ai" | "export";
+type Session = { items: QueueItem[]; running: boolean; runIds: string[]; concurrency: number; tab: BatchModeTab };
 
-export const useSession = create<Session>()(() => ({ items: [], running: false, runIds: [], concurrency: 1 }));
+export const useSession = create<Session>()(() => ({ items: [], running: false, runIds: [], concurrency: 1, tab: "local" }));
 
 /** 停止和离开页面共用：不再算运行中，正在处理的放回待处理。 */
 export function resetRun() {
@@ -111,4 +162,4 @@ export function updateItem(id: string, patch: Partial<QueueItem>) {
   useSession.setState((s) => ({ items: s.items.map((i) => (i.id === id ? { ...i, ...patch } : i)) }));
 }
 
-export const persistedStores = [useSettings, useLibrary, useKeys] as const;
+export const persistedStores = [useSettings, useLocalRules, useLibrary, useKeys] as const;

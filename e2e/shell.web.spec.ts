@@ -103,8 +103,9 @@ test("滑块数值按 Esc 放弃输入", async ({ page }) => {
 
 test("弹窗关闭后焦点回到打开它的按钮；抽屉里弹窗的 Esc 不连抽屉一起收起", async ({ page }) => {
   await page.goto("/tools/batch-text/");
-  await expect(page.getByRole("button", { name: "开始处理" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "打开文件" })).toBeVisible();
   if (mobile(page)) await openSheet(page);
+  await page.getByRole("tab", { name: "AI 处理" }).click();
   for (const [trigger, title] of [
     ["管理接口", "接口配置"],
     ["管理模板", "提示词模板"],
@@ -272,8 +273,9 @@ test("手机上软键盘弹出时，贴底的对话框跟着可见区域上移�
   await page.goto("/tools/batch-text/");
   // 安卓 Chrome 只有声明了 resizes-content，弹出键盘时才缩小布局视口；这里用缩小视口来模拟键盘
   await expect(page.locator('meta[name="viewport"]')).toHaveAttribute("content", /interactive-widget=resizes-content/);
-  await expect(page.getByRole("button", { name: "开始处理" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "打开文件" })).toBeVisible();
   await openSheet(page);
+  await page.getByRole("tab", { name: "AI 处理" }).click();
   await page.getByRole("button", { name: "管理接口" }).click();
   const dialog = page.getByRole("dialog", { name: "接口配置" });
   await dialog.getByRole("button", { name: "编辑 默认配置" }).click();

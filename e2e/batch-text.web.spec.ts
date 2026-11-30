@@ -30,13 +30,24 @@ function reply(route: Route, content: string) {
   return route.fulfill({ status: 200, headers: CORS, contentType: "application/json", body: JSON.stringify({ choices: [{ message: { content } }] }) });
 }
 
-/** 手机布局的设置在底部抽屉里，先展开。 */
-async function openSettings(page: Page) {
-  // 等设置从存储里读完、界面可用
-  await expect(page.getByRole("button", { name: "开始处理" })).toBeEnabled();
-  if ((page.viewportSize()?.width ?? 1280) >= 768) return;
-  await page.locator("button[aria-expanded='false']").filter({ hasText: "设置" }).click();
-  await expect(page.locator("button[aria-expanded='true']").filter({ hasText: "收起" })).toBeVisible();
+/** 手机布局的设置在底部抽屉里，先展开，并按需切换到本地规则或 AI 处理分页。 */
+async function openSettings(page: Page, tab: "local" | "ai" = "ai") {
+  if ((page.viewportSize()?.width ?? 1280) < 768) {
+    const handle = page.locator("button[aria-expanded]").filter({ hasText: /设置|收起/ });
+    await expect(handle).toBeVisible();
+    if ((await handle.getAttribute("aria-expanded")) === "false") {
+      await handle.click();
+      await expect(page.locator("button[aria-expanded='true']").filter({ hasText: "收起" })).toBeVisible();
+    }
+  } else {
+    await expect(page.getByRole("tablist", { name: "处理模式与设置" })).toBeVisible();
+  }
+  if (tab === "ai") {
+    await page.getByRole("tab", { name: "AI 处理" }).click();
+    await expect(page.getByRole("button", { name: "开始处理" })).toBeEnabled();
+  } else {
+    await page.getByRole("tab", { name: /本地规则/ }).click();
+  }
 }
 
 /** from：先打开这一页，再点站内链接进工具，留下一条站内历史。 */
@@ -157,12 +168,54 @@ function statusTags(page: Page, label: string) {
   return page.getByRole("list", { name: "文件" }).getByText(label, { exact: true });
 }
 
-test("第一次打开显示示例数据，加了文件就消失，示例不会发出去", async ({ page }) => {
+test("默认打开纯本地规则模式：支持正则替换、内置预设、实时 Diff、导出 ZIP 与一键送入 AI", async ({ page }) => {
+  await page.goto("/tools/batch-text/");
+  await expect(page.getByRole("button", { name: "打开文件" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "粘贴文本" })).toBeVisible();
+
+  // 导入两份多格式文本文件（含 .srt 字幕与 .txt）
+  await page
+    .locator("input[type='file'][accept*='.md']")
+    .first()
+    .setInputFiles([
+      {
+        name: "口播.srt",
+        mimeType: "text/plain",
+        buffer: Buffer.from("1\n00:00:01,000 --> 00:00:03,000\n大家好[笑声]\n\n2\n00:00:04,000 --> 00:00:06,000\nAI模型2026\n"),
+      },
+      {
+        name: "笔记.txt",
+        mimeType: "text/plain",
+        buffer: Buffer.from("普通段落[待删]和AI工具2026"),
+      },
+    ]);
+
+  // 套用内置「字幕清洗」预设，实时产出清洗结果并支持导出全部 ZIP
+  const isMobile = (page.viewportSize()?.width ?? 1280) < 768;
+  await openSettings(page, "local");
+  await page.getByRole("button", { name: "字幕清洗" }).click();
+  if (isMobile) await page.locator("button[aria-expanded='true']").filter({ hasText: "收起" }).click();
+  await page.getByRole("tab", { name: "纯结果" }).click();
+  await expect(page.getByText("大家好\nAI 模型 2026")).toBeVisible();
+
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: /导出全部/ }).click()]);
+  expect(download.suggestedFilename()).toMatch(/^本地处理结果_.+\.zip$/);
+  const entries = unzipSync(new Uint8Array(await readFile((await download.path())!)));
+  expect(Object.keys(entries).sort()).toEqual(["口播_processed.txt", "笔记_processed.txt"]);
+  expect(strFromU8(entries["口播_processed.txt"]!)).toBe("大家好\nAI 模型 2026");
+
+  // 一键送入 AI 队列：清洗结果进入 AI 处理页
+  if (isMobile) await openSettings(page, "local");
+  await page.getByRole("button", { name: "送给 AI" }).click();
+  if (isMobile) await page.locator("button[aria-expanded='true']").filter({ hasText: "收起" }).click();
+  await expect(page.getByRole("button", { name: "开始处理" })).toBeVisible();
+  await expect(page.getByRole("list", { name: "文件" }).getByText("AI 模型 2026")).toBeVisible();
+});
+
+test("AI 模式下未填模型时不发请求并说明原因", async ({ page }) => {
   const bodies = await mockLlm(page, (route) => reply(route, "好"));
   await page.goto("/tools/batch-text/");
-  await openSettings(page);
-  const examples = page.getByRole("region", { name: "示例数据" });
-  await expect(examples.getByRole("listitem")).toHaveCount(3);
+  await openSettings(page, "ai");
   // 只有一套配置、一个模板时不显示成可选的单选项
   await expect(page.getByRole("radiogroup", { name: /接口配置|提示词模板/ })).toHaveCount(0);
   await expect(page.getByRole("group", { name: "提示词模板" }).getByText("正在用")).toBeVisible();
@@ -172,7 +225,6 @@ test("第一次打开显示示例数据，加了文件就消失，示例不会�
   // 默认不预填模型，开始前说清楚缺什么
   await page.getByLabel("接口密钥").fill(KEY);
   await addFiles(page, ["一段虚构的文字。"]);
-  await expect(examples).toHaveCount(0);
   await page.getByRole("button", { name: "开始处理" }).click();
   await expect(page.getByText(/模型名还没填/)).toBeVisible();
   expect(bodies).toHaveLength(0);

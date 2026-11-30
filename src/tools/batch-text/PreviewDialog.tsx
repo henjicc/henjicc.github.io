@@ -14,7 +14,17 @@ const Markdown = lazy(() => import("./Markdown"));
 type Side = "result" | "original";
 type View = "text" | "markdown";
 
-export function PreviewDialog({ item, format, onClose }: { item: QueueItem | null; format: ExportFormat; onClose: () => void }) {
+export function PreviewDialog({
+  item,
+  format,
+  suffix = "_processed",
+  onClose,
+}: {
+  item: QueueItem | null;
+  format: ExportFormat;
+  suffix?: string;
+  onClose: () => void;
+}) {
   const [side, setSide] = useState<Side>("result");
   const [view, setView] = useState<View>("text");
   const body = useRef<HTMLDivElement>(null);
@@ -24,7 +34,7 @@ export function PreviewDialog({ item, format, onClose }: { item: QueueItem | nul
 
   async function download() {
     if (!item) return;
-    const name = shown === "result" ? resultFileName(item.name, format) : item.name;
+    const name = shown === "result" ? resultFileName(item.name, format, suffix) : item.name;
     reportSave(await platform.saveFile(new Blob([text], { type: "text/plain;charset=utf-8" }), name), "已下载");
   }
 

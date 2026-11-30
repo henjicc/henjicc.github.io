@@ -1,4 +1,5 @@
 import { Check, Maximize, Minimize, RotateCcw } from "lucide-react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "~/ui/button";
 import { IconButton } from "~/ui/icon-button";
@@ -7,6 +8,8 @@ import { cn } from "~/ui/lib/utils";
 import { useHydrated } from "../media";
 import { ActionSlot } from "./ActionSlot";
 import { privacyNote, type ToolLayoutProps } from "./ToolShell";
+
+const useSafeLayoutEffect = typeof document !== "undefined" ? useLayoutEffect : useEffect;
 
 function hotkeyLabel(hotkey: ToolLayoutProps["primary"]["hotkey"], mac: boolean) {
   if (hotkey === "space") return "Space";
@@ -19,7 +22,12 @@ export function DesktopToolLayout({ setStage, ...p }: ToolLayoutProps) {
   const mac = hydrated && /Mac|iPhone|iPad/.test(navigator.userAgent);
   const ready = p.ready !== false;
   const PrimaryIcon = p.primary.icon;
-  const headerSlot = p.headerToolbar && hydrated ? document.getElementById("tool-header-actions") : null;
+  const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null);
+
+  // 客户端从非工具页跳进工具页时，顶栏 #tool-header-actions 与本组件在同一轮提交进 DOM，需在提交后同步挂接 Portal
+  useSafeLayoutEffect(() => {
+    setHeaderSlot(p.headerToolbar ? document.getElementById("tool-header-actions") : null);
+  }, [p.headerToolbar]);
 
   const primaryButton = (
     <Button

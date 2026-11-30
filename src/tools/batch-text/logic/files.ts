@@ -1,7 +1,18 @@
-export type ExportFormat = "txt" | "md";
+export type ExportFormat = "keep" | "txt" | "md";
 
-const TEXT_TYPES = new Set(["text/plain", "text/markdown"]);
-const TEXT_EXT = /\.(txt|md|markdown)$/i;
+export const ACCEPTED_TEXT_ACCEPT =
+  ".txt,.md,.markdown,.srt,.vtt,.csv,.tsv,.json,.log,.xml,.html,text/plain,text/markdown,text/csv,application/json";
+
+const TEXT_TYPES = new Set([
+  "text/plain",
+  "text/markdown",
+  "text/csv",
+  "text/tab-separated-values",
+  "text/html",
+  "text/xml",
+  "application/json",
+]);
+const TEXT_EXT = /\.(txt|md|markdown|srt|vtt|csv|tsv|json|log|xml|html)$/i;
 
 export function isAcceptedTextFile(name: string, type: string): boolean {
   return TEXT_TYPES.has(type) || TEXT_EXT.test(name);
@@ -30,9 +41,15 @@ export function baseName(name: string): string {
   return name.replace(TEXT_EXT, "");
 }
 
-/** a.md → a_processed.txt；.markdown 也去掉。 */
-export function resultFileName(name: string, format: ExportFormat): string {
-  return `${baseName(name)}_processed.${format}`;
+/** a.md → a_processed.txt；支持保持原扩展名与自定义后缀。 */
+export function resultFileName(name: string, format: ExportFormat, suffix = "_processed"): string {
+  const cleanSuffix = suffix.replace(/[\\/:*?"<>|]/g, "");
+  if (format === "keep") {
+    const match = TEXT_EXT.exec(name);
+    const ext = match ? match[1]!.toLowerCase() : "txt";
+    return `${baseName(name)}${cleanSuffix}.${ext}`;
+  }
+  return `${baseName(name)}${cleanSuffix}.${format}`;
 }
 
 /** 压缩包里不能有同名文件：重名的依次加上 (2)、(3)。Windows 和 macOS 默认不分大小写，A.txt 和 a.txt 解压时会互相覆盖，也算重名。 */

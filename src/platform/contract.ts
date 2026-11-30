@@ -41,6 +41,8 @@ export interface Platform {
   copyText(text: string, source?: HTMLElement | null): Promise<CopyResult>;
   /** 主动读取剪贴板里的图片。TOY 剪贴板接口被拒，直接返回 unsupported。 */
   readClipboardImages(): Promise<ClipboardImagesResult>;
+  /** 主动读取剪贴板里的纯文本；不支持、被拒或为空时返回 null。 */
+  readClipboardText(): Promise<string | null>;
   /** 只有 TOY 有：分享图片本身（≤2MB）。 */
   shareImage?(canvas: HTMLCanvasElement): Promise<void>;
   storage: {

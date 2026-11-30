@@ -7,14 +7,18 @@ describe("文件", () => {
   it("按类型或扩展名接受文本文件", () => {
     expect(isAcceptedTextFile("a.txt", "")).toBe(true);
     expect(isAcceptedTextFile("A.MARKDOWN", "")).toBe(true);
+    expect(isAcceptedTextFile("sub.srt", "")).toBe(true);
+    expect(isAcceptedTextFile("data.csv", "")).toBe(true);
     expect(isAcceptedTextFile("notes", "text/plain")).toBe(true);
     expect(isAcceptedTextFile("a.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document")).toBe(false);
   });
 
-  it("结果文件名去掉 .txt/.md/.markdown 再加后缀", () => {
+  it("结果文件名去掉已知文本扩展名再加后缀，并支持保持原扩展名与自定义后缀", () => {
     expect(resultFileName("稿子.markdown", "txt")).toBe("稿子_processed.txt");
     expect(resultFileName("a.md", "md")).toBe("a_processed.md");
     expect(resultFileName("a.b.txt", "md")).toBe("a.b_processed.md");
+    expect(resultFileName("字幕.srt", "keep", "_clean")).toBe("字幕_clean.srt");
+    expect(resultFileName("字幕.srt", "keep", "")).toBe("字幕.srt");
   });
 
   it("重名依次编号", () => {

@@ -113,7 +113,7 @@ function Preview({ item, settings, unit, mark, sampleTag }: { item: ImageItem | 
   return (
     <div ref={box} className="relative grid min-h-0 min-w-0 flex-1 place-items-center">
       <div className={cn("relative", !image && "invisible")} style={{ width: cssW || undefined, height: cssH || undefined }}>
-        <canvas ref={canvas} role="img" aria-label={item ? `预览：${item.name}` : "预览：示例图"} className="block size-full rounded-xs shadow-float" />
+        <canvas ref={canvas} role="img" aria-label={item ? `预览：${item.name}` : "预览：示例图"} className="block size-full rounded-sm shadow-float ring-1 ring-line" />
         {sampleTag && !item ? <Tag className="absolute top-2 left-2">示例图</Tag> : null}
       </div>
     </div>
@@ -165,13 +165,13 @@ function Thumbs() {
                   clickImage(im.id, { toggle: e.ctrlKey || e.metaKey, range: e.shiftKey });
                 }}
                 className={cn(
-                  "press focus-ring relative grid size-14 cursor-pointer place-items-center overflow-hidden rounded-sm border-2 bg-surface-raised p-0 select-none [-webkit-touch-callout:none]",
-                  im.id === currentId ? "border-sky" : "border-transparent",
+                  "press focus-ring relative grid size-14 cursor-pointer place-items-center overflow-hidden rounded-sm bg-surface p-0 transition-[opacity,box-shadow,scale] duration-(--dur-quick) ease-out select-none [-webkit-touch-callout:none]",
+                  im.id === currentId ? "opacity-100 ring-2 ring-ink" : "opacity-65 hover:opacity-100",
                 )}
               >
                 <img src={im.thumb} alt="" draggable={false} className="size-full object-cover" />
                 {isSelected ? (
-                  <span aria-hidden className="absolute top-1 right-1 grid size-[18px] place-items-center rounded-full bg-sky text-on-sky shadow-[0_0_0_2px_var(--surface)]">
+                  <span aria-hidden className="absolute top-1 right-1 grid size-[18px] place-items-center rounded-full bg-ink text-ground shadow-[0_0_0_2px_var(--ground)]">
                     <Check className="size-3" strokeWidth={3} />
                   </span>
                 ) : null}

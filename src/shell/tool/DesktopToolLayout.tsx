@@ -12,7 +12,7 @@ function hotkeyLabel(hotkey: ToolLayoutProps["primary"]["hotkey"], mac: boolean)
   return mac ? "⌘ Enter" : "Ctrl Enter";
 }
 
-// 桌面：左侧 320px 控制栏（surface），右侧舞台（surface-sunken），舞台下方一条操作栏放主按钮。
+// 桌面去卡片化通栏工作台：左侧参数面 + 单根 1px 细分隔线 + 右侧暗房主舞台 + 贴底极简操作条。
 export function DesktopToolLayout({ setStage, ...p }: ToolLayoutProps) {
   const hydrated = useHydrated();
   const mac = hydrated && /Mac|iPhone|iPad/.test(navigator.userAgent);
@@ -21,21 +21,21 @@ export function DesktopToolLayout({ setStage, ...p }: ToolLayoutProps) {
   return (
     <div
       data-immersive={p.fullscreen || undefined}
-      className="grid h-[calc(100dvh-64px)] min-h-[560px] grid-cols-[280px_minmax(0,1fr)] bg-ground text-ink data-immersive:h-dvh data-immersive:grid-cols-1 lg:grid-cols-[320px_minmax(0,1fr)]"
+      className="grid h-[calc(100dvh-68px)] min-h-[560px] grid-cols-[288px_minmax(0,1fr)] bg-ground text-ink data-immersive:h-dvh data-immersive:grid-cols-1 lg:grid-cols-[312px_minmax(0,1fr)] min-[120rem]:h-[calc(100dvh-80px)] min-[120rem]:grid-cols-[348px_minmax(0,1fr)]"
     >
       <aside
         aria-label="设置"
-        className={cn("flex min-h-0 flex-col gap-6 overflow-auto border-r border-line bg-surface p-6 in-data-immersive:hidden", !ready && "invisible")}
+        className={cn("flex min-h-0 flex-col gap-6 overflow-auto border-r border-line bg-[#0e0e0e] px-6 py-6 in-data-immersive:hidden", !ready && "invisible")}
       >
         {p.controls}
-        <div className="mt-auto grid justify-items-start gap-3 border-t border-line pt-4">
+        <div className="mt-auto grid justify-items-start gap-2.5 border-t border-line pt-4">
           {p.onReset ? (
-            <Button variant="ghost" size="sm" onClick={p.onReset}>
+            <Button variant="ghost" size="sm" className="-ml-2.5" onClick={p.onReset}>
               <RotateCcw aria-hidden />
               恢复默认
             </Button>
           ) : null}
-          <p className="m-0 text-caption text-ink-muted">{privacyNote(p.tool)}</p>
+          <p className="m-0 text-micro text-ink-faint">{privacyNote(p.tool)}</p>
         </div>
       </aside>
       <section aria-label={p.tool.name} className="grid min-h-0 grid-rows-[minmax(0,1fr)_auto]">
@@ -44,12 +44,12 @@ export function DesktopToolLayout({ setStage, ...p }: ToolLayoutProps) {
           ref={setStage}
           tabIndex={-1}
           data-over={p.dragOver ?? false}
-          className="vf grid min-h-0 outline-none place-items-center overflow-hidden bg-surface-sunken p-10 [--vf-inset:20px]"
+          className="vf grid min-h-0 place-items-center overflow-hidden bg-[#070707] p-8 outline-none [--vf-inset:18px] lg:p-10"
         >
           {ready ? p.stage : null}
         </div>
-        <div className="flex min-h-16 items-center gap-4 border-t border-line bg-surface px-6">
-          {/* 全屏放在操作栏最左边的固定位置，不夹在工具自己的按钮中间 */}
+        <div className="flex min-h-16 items-center gap-4 border-t border-line bg-[#0b0b0b] px-6">
+          {/* 全屏放在操作栏最左边的固定位置，常态无底色 */}
           {p.immersive ? (
             <IconButton
               icon={p.fullscreen ? Minimize : Maximize}

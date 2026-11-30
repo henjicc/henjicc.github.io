@@ -13,7 +13,6 @@ import { Segmented } from "~/ui/segmented";
 import { Slider } from "~/ui/slider";
 import { toast } from "~/ui/sonner";
 import { Switch } from "~/ui/switch";
-import { Tag } from "~/ui/tag";
 import { TextField } from "~/ui/text-field";
 import { ConfigDialog } from "./ConfigDialog";
 import { checkBaseUrl, describeError, ENDPOINT_MESSAGES, INVALID_KEY_MESSAGE, isAbort, isValidApiKey, requestChat, testConnection } from "./logic/api";
@@ -38,42 +37,45 @@ import {
 } from "./store";
 import { NO_PLACEHOLDER, TemplateDialog } from "./TemplateDialog";
 
-const STATUS: Record<ItemStatus, { label: string; tone: "neutral" | "sky" | "moss" | "ember" }> = {
-  pending: { label: "待处理", tone: "neutral" },
-  processing: { label: "处理中", tone: "sky" },
-  completed: { label: "完成", tone: "moss" },
-  error: { label: "失败", tone: "ember" },
+const STATUS: Record<ItemStatus, { label: string; dot: string; text: string }> = {
+  pending: { label: "待处理", dot: "bg-ink-faint", text: "text-ink-faint" },
+  processing: { label: "处理中", dot: "bg-sky animate-pulse", text: "text-sky-text font-bold" },
+  completed: { label: "完成", dot: "bg-ink", text: "text-ink font-bold" },
+  error: { label: "失败", dot: "bg-ember", text: "text-ember font-bold" },
 };
 
 const MAX_MB = MAX_FILE_BYTES / 1024 / 1024;
 
-/** 控制栏里的单选列表：接口配置、提示词模板。 */
+/** 控制栏里的扁平单选列表：去掉套娃卡片框，仅以轻盈底色与圆点标识当前选中项。 */
 function ChoiceList({ label, value, onValueChange, options }: { label: string; value: string; onValueChange: (id: string) => void; options: { id: string; name: string; detail: string }[] }) {
-  // 只有一项且正在用时没有可选的，不用选中态的天蓝底，免得默认项看起来像被强调。没选中时仍按单选列表显示，让人能点选
   const only = options.length === 1 && options[0]?.id === value ? options[0] : undefined;
   if (only) {
     return (
-      <div aria-label={label} role="group" className="grid gap-0.5 rounded-sm border border-line bg-surface-raised px-3 py-2 text-ink">
+      <div aria-label={label} role="group" className="grid gap-0.5 rounded-sm bg-mist px-3 py-2 text-ink">
         <span className="flex min-w-0 items-center gap-2">
-          <span className="truncate text-ui">{only.name}</span>
-          <Tag tone="sky" className="ml-auto flex-none">
+          <span className="truncate text-ui font-bold">{only.name}</span>
+          <span className="ml-auto inline-flex flex-none items-center gap-1.5 text-micro text-ink-muted">
+            <i aria-hidden className="size-1.5 rounded-full bg-ink" />
             正在用
-          </Tag>
+          </span>
         </span>
         <span className="truncate text-caption text-ink-muted">{only.detail}</span>
       </div>
     );
   }
   return (
-    <RadioGroup.Root aria-label={label} value={value} onValueChange={onValueChange} className="grid gap-1.5">
+    <RadioGroup.Root aria-label={label} value={value} onValueChange={onValueChange} className="grid gap-0.5">
       {options.map((o) => (
         <RadioGroup.Item
           key={o.id}
           value={o.id}
-          className="focus-ring grid cursor-pointer gap-0.5 rounded-sm border border-line bg-surface-raised px-3 py-2 text-left text-ink transition-colors duration-(--dur-quick) ease-out hover:border-line-strong data-[state=checked]:border-sky-line data-[state=checked]:bg-sky-soft"
+          className="focus-ring group flex cursor-pointer items-center justify-between gap-2 rounded-sm border-0 bg-transparent px-2.5 py-2 text-left text-ink-muted transition-colors duration-(--dur-quick) ease-out hover:bg-mist hover:text-ink data-[state=checked]:bg-mist-strong data-[state=checked]:text-ink"
         >
-          <span className="truncate text-ui">{o.name}</span>
-          <span className="truncate text-caption text-ink-muted">{o.detail}</span>
+          <span className="grid min-w-0 gap-0.5">
+            <span className="truncate text-ui font-bold">{o.name}</span>
+            <span className="truncate text-caption text-ink-faint">{o.detail}</span>
+          </span>
+          <i aria-hidden className="size-1.5 flex-none rounded-full bg-ink opacity-0 transition-opacity duration-(--dur-quick) group-data-[state=checked]:opacity-100" />
         </RadioGroup.Item>
       ))}
     </RadioGroup.Root>
@@ -92,33 +94,41 @@ function ItemRow({ item, selected, onSelect, onOpen, onDownload, onRemove, remov
   const status = STATUS[item.status];
   const done = item.status === "completed";
   return (
-    <li className="grid grid-cols-[20px_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1.5 rounded-md border border-line bg-surface px-4 py-3 @2xl:grid-cols-[20px_minmax(0,1fr)_minmax(0,1fr)_auto] @2xl:gap-x-4">
+    <li className="grid grid-cols-[20px_minmax(0,1fr)_auto] items-start gap-x-3.5 gap-y-2 px-3 py-4 transition-colors duration-(--dur-quick) ease-out hover:bg-mist/60 @2xl:grid-cols-[20px_minmax(0,1fr)_20px_minmax(0,1fr)_auto] @2xl:gap-x-4">
       <input
         type="checkbox"
         aria-label={`选中 ${item.name}`}
         disabled={!done}
         checked={selected}
         onChange={(e) => onSelect(e.target.checked)}
-        className="mt-[3px] size-4 cursor-pointer accent-sky disabled:cursor-not-allowed disabled:opacity-40"
+        className="mt-[3px] size-4 cursor-pointer accent-ink disabled:cursor-not-allowed disabled:opacity-35"
       />
       <button type="button" onClick={onOpen} className="focus-ring grid min-w-0 cursor-pointer gap-1 rounded-xs border-0 bg-transparent p-0 text-left text-ink">
         <span className="flex min-w-0 items-baseline gap-2">
-          <span className="truncate text-ui">{item.name}</span>
+          <span className="truncate text-ui font-bold">{item.name}</span>
           <span className="flex-none font-num text-micro text-ink-faint tabular-nums">{formatFileSize(item.size)}</span>
         </span>
         <span className="line-clamp-2 text-caption text-ink-muted">{previewText(item.content, 120)}</span>
       </button>
-      <div className="col-start-2 row-start-2 min-w-0 text-caption @2xl:col-start-3 @2xl:row-start-1 @2xl:pt-[22px]">
+      <span aria-hidden className="hidden pt-5 text-center text-caption text-ink-faint @2xl:block">
+        →
+      </span>
+      <div className="col-start-2 row-start-2 min-w-0 text-caption @2xl:col-start-4 @2xl:row-start-1 @2xl:pt-[22px]">
         {item.status === "error" ? (
           <p className="m-0 text-ember [overflow-wrap:anywhere]">{item.error}</p>
         ) : done ? (
-          <button type="button" onClick={onOpen} className="focus-ring line-clamp-2 cursor-pointer rounded-xs border-0 bg-transparent p-0 text-left text-ink">
+          <button type="button" onClick={onOpen} className="focus-ring line-clamp-2 cursor-pointer rounded-xs border-0 bg-transparent p-0 text-left text-ink/90 hover:text-ink">
             {previewText(item.result ?? "", 120) || "（空回复）"}
           </button>
+        ) : item.status === "processing" ? (
+          <span className="text-ink-faint">正在生成结果…</span>
         ) : null}
       </div>
-      <div className="col-start-3 row-start-1 flex items-center gap-1 @2xl:col-start-4">
-        <Tag tone={status.tone}>{status.label}</Tag>
+      <div className="col-start-3 row-start-1 flex items-center gap-1.5 @2xl:col-start-5">
+        <span className={cn("inline-flex items-center gap-1.5 text-micro", status.text)}>
+          <i aria-hidden className={cn("size-1.5 rounded-full", status.dot)} />
+          <span>{status.label}</span>
+        </span>
         {done ? <IconButton icon={Download} label={`下载 ${item.name} 的结果`} size="sm" onClick={onDownload} /> : null}
         {removable ? <IconButton icon={X} label={`移除 ${item.name}`} size="sm" onClick={onRemove} /> : null}
       </div>
@@ -350,19 +360,19 @@ export default function BatchText() {
   const percent = runIds.length ? Math.round((runDone / runIds.length) * 100) : 0;
 
   const stage = items.length ? (
-    <div {...onDrag} className="@container grid size-full grid-rows-[auto_auto_minmax(0,1fr)] gap-3 self-stretch justify-self-stretch">
-      <div className="flex flex-wrap items-center gap-2">
-        <label className={cn("flex items-center gap-2 text-ui", !completed.length && "text-ink-faint")}>
+    <div {...onDrag} className="@container grid size-full grid-rows-[auto_auto_minmax(0,1fr)] gap-0 self-stretch justify-self-stretch">
+      <div className="flex flex-wrap items-center gap-1.5 border-b border-line pb-3">
+        <label className={cn("mr-1 flex cursor-pointer items-center gap-2 text-ui font-bold", !completed.length && "cursor-not-allowed text-ink-faint")}>
           <input
             type="checkbox"
             disabled={!completed.length}
             checked={allChosen}
             onChange={(e) => setSelected(e.target.checked ? new Set(completed.map((i) => i.id)) : new Set())}
-            className="size-4 cursor-pointer accent-sky disabled:cursor-not-allowed disabled:opacity-40"
+            className="size-4 cursor-pointer accent-ink disabled:cursor-not-allowed disabled:opacity-35"
           />
           全选
         </label>
-        <Button size="sm" disabled={!chosen.length} onClick={() => void downloadZip("result")}>
+        <Button size="sm" variant="ghost" disabled={!chosen.length} onClick={() => void downloadZip("result")}>
           <Download aria-hidden />
           下载结果{chosen.length ? `（${chosen.length}）` : ""}
         </Button>
@@ -382,21 +392,27 @@ export default function BatchText() {
         </div>
       </div>
       {running ? (
-        <div className="grid gap-1.5">
+        <div className="grid gap-1.5 border-b border-line py-2.5">
           <div className="flex justify-between font-num text-timecode text-ink-muted tabular-nums">
             <span>
               处理进度 {runDone} / {runIds.length}
             </span>
             <span>{percent}%</span>
           </div>
-          <div role="progressbar" aria-label="处理进度" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100} className="h-1 overflow-hidden rounded-xs bg-line">
-            <div className="h-full bg-sky transition-[width] duration-(--dur-base) ease-out" style={{ width: `${percent}%` }} />
+          <div role="progressbar" aria-label="处理进度" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100} className="h-[2px] overflow-hidden rounded-full bg-line">
+            <div className="h-full bg-ink transition-[width] duration-(--dur-base) ease-out" style={{ width: `${percent}%` }} />
           </div>
         </div>
       ) : (
-        <div />
+        <div className="hidden grid-cols-[20px_minmax(0,1fr)_20px_minmax(0,1fr)_72px] gap-4 border-b border-line/60 px-3 py-2 text-micro font-bold tracking-[0.08em] text-ink-faint @2xl:grid">
+          <span />
+          <span>原文</span>
+          <span />
+          <span>处理结果</span>
+          <span className="text-right">状态</span>
+        </div>
       )}
-      <ul aria-label="文件" className="m-0 grid list-none content-start gap-2 overflow-auto p-0 pb-1">
+      <ul aria-label="文件" className="m-0 grid list-none content-start divide-y divide-line overflow-auto p-0 pb-1">
         {items.map((item) => (
           <ItemRow
             key={item.id}
@@ -412,7 +428,7 @@ export default function BatchText() {
       </ul>
     </div>
   ) : (
-    <div className="@container grid max-h-full w-full max-w-[720px] content-center gap-6 overflow-auto">
+    <div className="@container grid max-h-full w-full max-w-[760px] content-center gap-6 overflow-auto">
       <FileDrop
         className="w-full max-w-[520px] justify-self-center bg-transparent"
         multiple
@@ -422,10 +438,10 @@ export default function BatchText() {
         formats={`TXT 和 Markdown，可以多选，单个不超过 ${MAX_MB} MB`}
         onFiles={(files) => void addFiles(files)}
       />
-      <section aria-label="示例数据" className="grid gap-2">
-        <Tag className="justify-self-start">示例数据</Tag>
+      <section aria-label="示例数据" className="grid gap-2 border-t border-line pt-5">
+        <span className="text-micro font-bold tracking-[0.12em] text-ink-faint">示例数据</span>
         {/* inert：示例只给人看，不能点也不能用键盘选中 */}
-        <ul inert className="m-0 grid list-none gap-2 p-0 opacity-70">
+        <ul inert className="m-0 grid list-none divide-y divide-line p-0 opacity-65">
           {EXAMPLES.map((item) => (
             <ItemRow key={item.id} item={item} selected={false} onSelect={noop} onOpen={noop} onDownload={noop} onRemove={noop} removable={false} />
           ))}

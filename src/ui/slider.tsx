@@ -22,7 +22,6 @@ type SliderProps = {
 
 function snap(raw: number, min: number, max: number, step: number) {
   const stepped = Math.round((raw - min) / step) * step + min;
-  // 步长是小数时去掉浮点误差（0.1 + 0.2 这类）
   const decimals = (String(step).split(".")[1] ?? "").length;
   return Math.min(max, Math.max(min, Number(stepped.toFixed(decimals))));
 }
@@ -30,7 +29,6 @@ function snap(raw: number, min: number, max: number, step: number) {
 function Slider({ label, value, onValueChange, min = 0, max = 100, step = 1, unit = "", format, disabled, editable, resetValue, className }: SliderProps) {
   const id = useId();
   const [draft, setDraft] = useState<string | null>(null);
-  // Esc 要放弃输入：blur 时 onBlur 读到的还是这一帧的 draft，光 setDraft(null) 拦不住它被提交
   const cancelled = useRef(false);
   const shown = format ? format(value) : `${value}${unit}`;
 
@@ -49,7 +47,7 @@ function Slider({ label, value, onValueChange, min = 0, max = 100, step = 1, uni
   return (
     <div className={cn("grid gap-2", className)}>
       <div className="flex items-baseline justify-between">
-        <label id={`${id}-label`} className="text-ui text-ink">
+        <label id={`${id}-label`} className="text-ui font-bold text-ink/90">
           {label}
         </label>
         {editable ? (
@@ -66,14 +64,13 @@ function Slider({ label, value, onValueChange, min = 0, max = 100, step = 1, uni
               onKeyDown={(e) => {
                 if (e.key === "Enter") e.currentTarget.blur();
                 if (e.key === "Escape") {
-                  // 这一下只是取消输入，不连手机抽屉一起收起（抽屉会跳过 defaultPrevented 的 Esc）
                   e.preventDefault();
                   cancelled.current = true;
                   e.currentTarget.blur();
                 }
               }}
               style={{ width: `${Math.max(2, (draft ?? String(value)).length) + 1}ch` }}
-              className="rounded-xs border-0 bg-transparent p-0 text-right font-[inherit] text-[inherit] outline-none hover:bg-surface-raised focus:bg-surface-raised focus:text-ink"
+              className="rounded-xs border-0 bg-transparent p-0 text-right font-[inherit] text-[inherit] outline-none transition-colors duration-(--dur-quick) hover:bg-mist focus:bg-mist-strong focus:text-ink"
             />
             {unit ? <span aria-hidden>{unit}</span> : null}
           </span>
@@ -92,15 +89,15 @@ function Slider({ label, value, onValueChange, min = 0, max = 100, step = 1, uni
         max={max}
         step={step}
         disabled={disabled}
-        className="relative flex h-6 w-full cursor-pointer max-md:h-11 touch-none items-center select-none data-disabled:cursor-not-allowed"
+        className="relative flex h-6 w-full cursor-pointer touch-none items-center select-none max-md:h-11 data-disabled:cursor-not-allowed"
       >
-        <SliderPrimitive.Track className="relative h-1 grow overflow-hidden rounded-xs bg-line">
-          <SliderPrimitive.Range className="absolute h-full bg-sky" />
+        <SliderPrimitive.Track className="relative h-[3px] grow overflow-hidden rounded-full bg-line-strong">
+          <SliderPrimitive.Range className="absolute h-full bg-ink/85" />
         </SliderPrimitive.Track>
         <SliderPrimitive.Thumb
           aria-labelledby={`${id}-label`}
           aria-valuetext={shown}
-          className="block size-[18px] rounded-full bg-ink outline-none transition-shadow duration-(--dur-quick) ease-out hover:shadow-[0_0_0_6px_var(--sky-soft)] focus-visible:shadow-[0_0_0_2px_var(--surface),0_0_0_4px_var(--focus-ring)] active:shadow-[0_0_0_6px_var(--sky-soft)]"
+          className="block size-3.5 rounded-full bg-ink shadow-[0_0_0_2px_var(--surface)] outline-none transition-[scale,box-shadow] duration-(--dur-quick) ease-out hover:scale-120 hover:shadow-[0_0_0_5px_rgba(255,255,255,0.12)] focus-visible:shadow-[0_0_0_2px_var(--surface),0_0_0_4px_var(--focus-ring)] active:scale-110"
         />
       </SliderPrimitive.Root>
     </div>

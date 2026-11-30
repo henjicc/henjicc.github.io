@@ -7,73 +7,58 @@ import { cn } from "~/ui/lib/utils";
 import { ToolCard } from "~/ui/tool-card";
 import { sceneUrl } from "./scene";
 
-/** 水印工具微场景：纯中性暗房取景框 + 九宫格锚点，悬停时画面轻推、四角取景线向内收束、“痕继”印记滑到中心。 */
+/** 水印工具微场景：无框暗房画布与真实工具舞台呼应，悬停时四角取景标顺滑收束、水印标平滑滑向画面中心。 */
 function WatermarkStage() {
   return (
-    <div className="relative z-1 aspect-16/10 w-[82%] overflow-hidden rounded-sm border border-line-strong bg-ground shadow-[0_12px_30px_rgba(0,0,0,0.5)]">
+    <div className="relative z-1 aspect-16/10 w-[82%] overflow-hidden rounded-sm bg-ground shadow-[0_14px_34px_rgba(0,0,0,0.55)] ring-1 ring-line-strong">
       <img
         src={sceneUrl}
         alt=""
         loading="lazy"
         decoding="async"
-        className="h-full w-full object-cover object-[center_34%] transition-transform duration-(--dur-scene) ease-out group-hover:scale-[1.05]"
+        className="h-full w-full object-cover object-[center_34%] transition-[scale] duration-(--dur-scene) ease-out group-hover:scale-[1.05]"
       />
-      <div aria-hidden className="absolute inset-0 bg-gradient-to-b from-[rgba(9,9,9,0.14)] to-[rgba(9,9,9,0.6)]" />
-      {/* 四角取景线：悬停时向内收束并点亮 */}
+      <div aria-hidden className="absolute inset-0 bg-gradient-to-b from-[rgba(9,9,9,0.12)] to-[rgba(9,9,9,0.58)]" />
       <span
         aria-hidden
-        className="pointer-events-none absolute top-2 left-2 size-2.5 rounded-tl-[3px] border-t border-l border-[rgba(255,255,255,0.34)] transition-[inset,border-color] duration-(--dur-base) ease-out group-hover:top-3 group-hover:left-3 group-hover:border-ink"
-      />
-      <span
-        aria-hidden
-        className="pointer-events-none absolute top-2 right-2 size-2.5 rounded-tr-[3px] border-t border-r border-[rgba(255,255,255,0.34)] transition-[inset,border-color] duration-(--dur-base) ease-out group-hover:top-3 group-hover:right-3 group-hover:border-ink"
+        className="pointer-events-none absolute top-2.5 left-2.5 size-2.5 border-t border-l border-[rgba(255,255,255,0.34)] transition-[translate,border-color] duration-(--dur-gentle) ease-out group-hover:translate-x-1 group-hover:translate-y-1 group-hover:border-on-scene/85"
       />
       <span
         aria-hidden
-        className="pointer-events-none absolute bottom-2 left-2 size-2.5 rounded-bl-[3px] border-b border-l border-[rgba(255,255,255,0.34)] transition-[inset,border-color] duration-(--dur-base) ease-out group-hover:bottom-3 group-hover:left-3 group-hover:border-ink"
+        className="pointer-events-none absolute top-2.5 right-2.5 size-2.5 border-t border-r border-[rgba(255,255,255,0.34)] transition-[translate,border-color] duration-(--dur-gentle) ease-out group-hover:-translate-x-1 group-hover:translate-y-1 group-hover:border-on-scene/85"
       />
       <span
         aria-hidden
-        className="pointer-events-none absolute right-2 bottom-2 size-2.5 rounded-br-[3px] border-r border-b border-[rgba(255,255,255,0.34)] transition-[inset,border-color] duration-(--dur-base) ease-out group-hover:right-3 group-hover:bottom-3 group-hover:border-ink"
+        className="pointer-events-none absolute bottom-2.5 left-2.5 size-2.5 border-b border-l border-[rgba(255,255,255,0.34)] transition-[translate,border-color] duration-(--dur-gentle) ease-out group-hover:translate-x-1 group-hover:-translate-y-1 group-hover:border-on-scene/85"
       />
-      {/* 九宫格锚点 */}
-      <div aria-hidden className="absolute inset-3 grid grid-cols-3 grid-rows-3 place-items-center">
-        {Array.from({ length: 9 }, (_, i) => (
-          <i
-            key={i}
-            className={cn(
-              "block size-1 rounded-full bg-[rgba(255,255,255,0.3)] transition-[transform,background-color] duration-(--dur-base) ease-out",
-              i === 4 && "group-hover:scale-150 group-hover:bg-ink",
-            )}
-          />
-        ))}
-      </div>
-      {/* 悬浮玻璃水印标：悬停从右下角轻盈滑向画面中心 */}
-      <span className="absolute right-3 bottom-2.5 rounded-[5px] border border-[rgba(255,255,255,0.24)] bg-[rgba(10,10,10,0.64)] px-2 py-0.5 text-[11px] font-semibold tracking-[0.04em] text-on-scene backdrop-blur-sm transition-[transform,border-color] duration-(--dur-gentle) ease-out group-hover:-translate-x-[58%] group-hover:-translate-y-[96%] group-hover:border-on-scene/70">
-        痕继
+      <span
+        aria-hidden
+        className="pointer-events-none absolute right-2.5 bottom-2.5 size-2.5 border-r border-b border-[rgba(255,255,255,0.34)] transition-[translate,border-color] duration-(--dur-gentle) ease-out group-hover:-translate-x-1 group-hover:-translate-y-1 group-hover:border-on-scene/85"
+      />
+      <span className="absolute right-3.5 bottom-3 text-[12px] font-bold tracking-[0.06em] text-on-scene/88 [text-shadow:0_2px_10px_rgba(0,0,0,0.65)] transition-[translate,opacity] duration-(--dur-gentle) ease-out group-hover:-translate-x-[52%] group-hover:-translate-y-[96%] group-hover:opacity-100">
+        痕继痕迹
       </span>
     </div>
   );
 }
 
-/** 随机抽取微场景：5 项同心景深滚轮，纯黑白灰玻璃锁定框，悬停平滑滚动并高亮下一项。 */
+/** 随机抽取微场景：与真实工具一致的无框双细线焦点滚轮，悬停丝滑滚动并切换高亮项（纯 GPU 位移与缩放，零跳变）。 */
 function RandomPickerStage() {
   return (
-    <div className="relative z-1 flex h-[78%] w-[82%] flex-col items-center justify-center overflow-hidden rounded-sm border border-line bg-ground/95">
-      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 z-1 h-7 bg-gradient-to-b from-ground to-transparent" />
-      <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 z-1 h-7 bg-gradient-to-t from-ground to-transparent" />
-      {/* 居中锁定框：与每一行 28px 高严格同心 */}
+    <div className="relative z-1 flex h-[76%] w-[82%] flex-col items-center justify-center overflow-hidden">
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 z-1 h-7 bg-gradient-to-b from-surface-sunken to-transparent" />
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 z-1 h-7 bg-gradient-to-t from-surface-sunken to-transparent" />
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-x-3 h-7.5 rounded-sm border border-line-strong bg-[rgba(255,255,255,0.04)] transition-[border-color,background-color] duration-(--dur-base) ease-out group-hover:border-ink/45 group-hover:bg-[rgba(255,255,255,0.08)]"
+        className="pointer-events-none absolute inset-x-4 top-1/2 h-8 -translate-y-1/2 border-y border-line-strong transition-colors duration-(--dur-base) ease-out group-hover:border-ink/40"
       />
-      <div className="flex flex-col items-center transition-transform duration-(--dur-scene) ease-out group-hover:-translate-y-7">
+      <div className="flex flex-col items-center transition-[translate] duration-(--dur-scene) ease-out group-hover:-translate-y-7">
         <span className="flex h-7 items-center text-[12.5px] text-ink-faint">顾安</span>
         <span className="flex h-7 items-center text-[12.5px] text-ink-faint">林屿</span>
-        <span className="flex h-7 items-center text-[15px] font-semibold text-ink transition-[color,font-size] duration-(--dur-base) group-hover:text-[12.5px] group-hover:font-normal group-hover:text-ink-faint">
+        <span className="flex h-7 items-center text-[15px] font-bold text-ink transition-[opacity,scale] duration-(--dur-gentle) ease-out group-hover:scale-[0.86] group-hover:opacity-35">
           陈声
         </span>
-        <span className="flex h-7 items-center text-[12.5px] text-ink-faint transition-[color,font-size] duration-(--dur-base) group-hover:text-[15px] group-hover:font-semibold group-hover:text-ink">
+        <span className="flex h-7 scale-[0.86] items-center text-[15px] font-bold text-ink opacity-35 transition-[opacity,scale] duration-(--dur-gentle) ease-out group-hover:scale-100 group-hover:opacity-100">
           周起
         </span>
         <span className="flex h-7 items-center text-[12.5px] text-ink-faint">沈溪</span>
@@ -82,31 +67,38 @@ function RandomPickerStage() {
   );
 }
 
-/** 批量文本处理微场景：双层纯黑白灰文稿卡片，悬停时右侧梳理出整齐段落并掠过一道银白微光。 */
+/** 批量文本处理微场景：与真实工具一致的 1px 细线双栏对照行，悬停时右侧结果顺滑铺展并点亮状态点。 */
 function BatchTextStage() {
+  const rows = [
+    { src: "w-[88%]", delay: "" },
+    { src: "w-[64%]", delay: "delay-75" },
+    { src: "w-[78%]", delay: "delay-150" },
+  ];
   return (
-    <div className="relative z-1 grid h-[76%] w-[84%] grid-cols-[1fr_20px_1fr] items-center gap-2">
-      <div className="flex h-full flex-col justify-center gap-2 rounded-sm border border-line bg-ground/95 p-3 transition-opacity duration-(--dur-base) group-hover:opacity-65">
-        <i className="block h-1.25 w-[92%] rounded-full bg-line-strong" />
-        <i className="block h-1.25 w-[64%] rounded-full bg-line-strong" />
-        <i className="block h-1.25 w-[82%] rounded-full bg-line-strong" />
-        <i className="block h-1.25 w-[46%] rounded-full bg-line-strong" />
-      </div>
-      <span
-        aria-hidden
-        className="justify-self-center text-[13px] text-ink-faint transition-[color,transform] duration-(--dur-base) ease-out group-hover:translate-x-0.5 group-hover:text-ink"
-      >
-        →
-      </span>
-      <div className="relative flex h-full flex-col justify-center gap-2 overflow-hidden rounded-sm border border-line bg-ground/95 p-3 transition-colors duration-(--dur-base) group-hover:border-line-strong">
-        <i className="block h-1.25 w-[72%] rounded-full bg-ink/45 transition-[width,background-color] duration-(--dur-gentle) ease-out group-hover:w-[88%] group-hover:bg-ink/90" />
-        <i className="block h-1.25 w-[72%] rounded-full bg-ink/45 transition-[width,background-color] delay-75 duration-(--dur-gentle) ease-out group-hover:w-[88%] group-hover:bg-ink/90" />
-        <i className="block h-1.25 w-[50%] rounded-full bg-ink/45 transition-[width,background-color] delay-150 duration-(--dur-gentle) ease-out group-hover:w-[66%] group-hover:bg-ink/90" />
-        <span
-          aria-hidden
-          className="pointer-events-none absolute inset-y-0 left-0 w-1/2 -translate-x-full bg-gradient-to-r from-transparent via-[rgba(255,255,255,0.18)] to-transparent opacity-0 group-hover:animate-[scan-sweep_900ms_var(--ease-out)_both]"
-        />
-      </div>
+    <div className="relative z-1 flex h-[74%] w-[84%] flex-col justify-center divide-y divide-line">
+      {rows.map((row, i) => (
+        <div key={i} className="grid grid-cols-[1fr_16px_1fr_8px] items-center gap-2 py-2.5">
+          <i className={cn("block h-1.5 rounded-full bg-ink/20", row.src)} />
+          <span
+            aria-hidden
+            className="text-center text-[11px] text-ink-faint transition-[translate,color] duration-(--dur-base) ease-out group-hover:translate-x-0.5 group-hover:text-ink-muted"
+          >
+            →
+          </span>
+          <i
+            className={cn(
+              "block h-1.5 w-full origin-left scale-x-[0.62] rounded-full bg-ink opacity-40 transition-[scale,opacity] duration-(--dur-gentle) ease-out group-hover:scale-x-100 group-hover:opacity-95",
+              row.delay,
+            )}
+          />
+          <i
+            className={cn(
+              "block size-1.5 rounded-full bg-ink/25 transition-[background-color,box-shadow] duration-(--dur-gentle) ease-out group-hover:bg-ink group-hover:shadow-[0_0_8px_rgba(255,255,255,0.65)]",
+              row.delay,
+            )}
+          />
+        </div>
+      ))}
     </div>
   );
 }
@@ -118,8 +110,8 @@ const toolStages: Record<string, () => ReactNode> = {
 };
 
 /**
- * 情绪网格工具展区：桌面 3 列自适应（TOY 两个工具时 2 列）。
- * 当 scrollReveal 开启时（首页第二屏），卡片在滚入视口那一刻才真正依次交错浮现，不会在首屏阶段就提前播完。
+ * 动态工具网格：3 个工具时桌面 3 列，未来扩展到 4 个工具时自动切 2×2 / 超宽 4 列对称排版，TOY 保持 2 列。
+ * scrollReveal 开启时（首页第二屏），卡片滚入视口再交错浮现。
  */
 export function ToolGrid({ scrollReveal = false, className }: { scrollReveal?: boolean; className?: string }) {
   const gridRef = useRef<HTMLDivElement>(null);
@@ -130,7 +122,6 @@ export function ToolGrid({ scrollReveal = false, className }: { scrollReveal?: b
     const el = gridRef.current;
     if (!el || typeof IntersectionObserver === "undefined") return;
 
-    // 已经进视口（如直接跳到 #tools 或首屏下方可见）时直接播放一轮轻浮现，否则先蓄势等滚到再出场
     const rect = el.getBoundingClientRect();
     const alreadyVisible = rect.top < window.innerHeight * 0.92;
     if (alreadyVisible) {
@@ -153,8 +144,10 @@ export function ToolGrid({ scrollReveal = false, className }: { scrollReveal?: b
     return () => observer.disconnect();
   }, [scrollReveal]);
 
+  const desktopCols = !isToy ? (tools.length === 4 ? "xl:grid-cols-4" : "lg:grid-cols-3") : undefined;
+
   return (
-    <div ref={gridRef} className={cn("grid grid-cols-1 gap-5 sm:grid-cols-2 md:gap-6 min-[120rem]:gap-8", !isToy && "lg:grid-cols-3", className)}>
+    <div ref={gridRef} className={cn("grid grid-cols-1 gap-5 sm:grid-cols-2 md:gap-6 min-[120rem]:gap-8", desktopCols, className)}>
       {tools.map((t, idx) => (
         <ToolCard
           key={t.id}
@@ -165,7 +158,6 @@ export function ToolGrid({ scrollReveal = false, className }: { scrollReveal?: b
           status={t.status}
           to={t.status === "live" ? (isToy ? `/tools/${t.id}` : toolPath(t.id)) : undefined}
           stage={toolStages[t.id]?.()}
-          meta={t.local === false ? "自备模型接口" : "浏览器本地"}
           revealState={revealState}
           className={!scrollReveal ? "animate-mist-in" : undefined}
           style={

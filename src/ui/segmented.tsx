@@ -27,7 +27,7 @@ function Segmented<T extends string>({ label, value, onValueChange, options, blo
       onValueChange={(v) => onValueChange(v as T)}
       orientation="horizontal"
       className={cn(
-        "relative gap-0.5 rounded-md border border-line bg-surface-sunken p-[3px]",
+        "relative gap-0.5 rounded-sm bg-mist p-[3px]",
         block ? "flex" : "inline-flex",
         className,
       )}
@@ -40,8 +40,8 @@ function Segmented<T extends string>({ label, value, onValueChange, options, blo
             key={o.value}
             value={o.value}
             className={cn(
-              "relative inline-flex h-8 cursor-pointer max-md:h-11 items-center gap-1.5 rounded-sm border-0 bg-transparent px-3 text-ui transition-colors duration-(--dur-quick) ease-out focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring",
-              on ? "text-ink" : "text-ink-muted",
+              "relative inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[6px] border-0 bg-transparent px-3 text-caption font-bold transition-colors duration-(--dur-quick) ease-out focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring max-md:h-11",
+              on ? "text-ink" : "text-ink-muted hover:text-ink",
               block && "flex-1 justify-center",
             )}
           >
@@ -49,7 +49,7 @@ function Segmented<T extends string>({ label, value, onValueChange, options, blo
               <motion.span
                 layoutId={indicatorId}
                 transition={reduceMotion ? { duration: 0 } : spring}
-                className="absolute inset-0 rounded-sm bg-surface-raised shadow-[0_1px_2px_rgb(0_0_0/0.18),inset_0_0_0_1px_var(--line)]"
+                className="absolute inset-0 rounded-[6px] bg-mist-strong"
               />
             ) : null}
             {Icon ? <Icon aria-hidden className="relative size-4" /> : null}

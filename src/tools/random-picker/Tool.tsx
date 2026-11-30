@@ -127,24 +127,33 @@ export default function RandomPicker() {
   const sample = namesText === SAMPLE_NAMES;
 
   const stage = (
-    <div className="grid size-full content-center justify-items-center gap-6 text-center [container-type:size]">
-      <div
-        key={running ? "rolling" : revealKey}
-        aria-live={running ? "off" : "polite"}
-        style={{ fontSize }}
-        className={cn(
-          "leading-[1.05] font-extrabold tracking-[0.04em] break-words",
-          running ? "text-ink-muted" : "text-ink",
-          !running && revealKey > 0 && "animate-mist-in",
-        )}
-      >
-        {display}
+    <div className="grid size-full content-center justify-items-center gap-10 text-center [container-type:size]">
+      {/* 无框双细线焦点带：与首页微场景视觉严格契合，全屏与手机抽屉展开仍按容器等比缩放 */}
+      <div className="grid w-full max-w-[680px] place-items-center border-y border-line-strong py-8 transition-colors duration-(--dur-base) ease-out">
+        <div
+          key={running ? "rolling" : revealKey}
+          aria-live={running ? "off" : "polite"}
+          style={{ fontSize }}
+          className={cn(
+            "leading-[1.08] font-bold tracking-[0.05em] break-words transition-opacity duration-(--dur-quick)",
+            running ? "text-ink-muted opacity-85" : "text-ink",
+            !running && revealKey > 0 && "animate-mist-in",
+          )}
+        >
+          {display}
+        </div>
       </div>
-      <div aria-label="已抽到" className="flex min-h-[22px] max-w-[560px] flex-wrap justify-center gap-2">
+      <div aria-label="已抽到" className="flex min-h-[24px] max-w-[600px] flex-wrap items-center justify-center gap-x-5 gap-y-2">
         {picked.map((n, i) => (
-          <Tag key={`${i}-${n}`} tone={i === last ? "sky" : "neutral"}>
+          <span
+            key={`${i}-${n}`}
+            className={cn(
+              "text-ui font-bold transition-colors duration-(--dur-base)",
+              i === last ? "text-ink" : "text-ink-muted",
+            )}
+          >
             {n}
-          </Tag>
+          </span>
         ))}
       </div>
     </div>

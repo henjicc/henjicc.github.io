@@ -40,7 +40,7 @@ function ChannelProse({ profile }: { profile: VideosFile["profile"] }) {
   }
   if (!parts.length) return null;
   return (
-    <p className="mt-[clamp(10px,0.85vw,22px)] mb-0 animate-mist-in text-[clamp(15px,1.18vw,30px)] leading-[1.68] font-medium text-on-scene/74 [animation-delay:140ms]">
+    <p className="mt-[clamp(10px,0.85vw,22px)] mb-0 animate-mist-in text-[clamp(15px,1.18vw,30px)] leading-[1.68] font-normal text-on-scene/80 [animation-delay:140ms]">
       {parts.map((part, i) => (
         <span key={i}>
           {i > 0 ? "，" : null}
@@ -171,7 +171,7 @@ export function HomePage({ data }: { data: VideosFile }) {
               <span className="sr-only">{site.name}</span>
               <Wordmark className="h-[clamp(52px,5.3vw,176px)] w-auto [filter:drop-shadow(0_8px_32px_rgba(0,0,0,0.52))]" />
             </h1>
-            <p className="mt-[clamp(18px,1.45vw,38px)] mb-0 max-w-[34em] animate-mist-in text-[clamp(20px,1.62vw,44px)] leading-[1.52] font-semibold tracking-[0.015em] text-on-scene/95 [animation-delay:70ms]">
+            <p className="mt-[clamp(18px,1.45vw,38px)] mb-0 max-w-[34em] animate-mist-in text-[clamp(20px,1.62vw,44px)] leading-[1.52] font-bold tracking-[0.015em] text-on-scene/95 [animation-delay:70ms]">
               {site.tagline}
             </p>
             {showChannelStats ? <ChannelProse profile={data.profile} /> : null}
@@ -182,24 +182,24 @@ export function HomePage({ data }: { data: VideosFile }) {
               {bili ? (
                 <ExternalLink
                   link={bili}
-                  className="focus-ring press group inline-flex h-[clamp(44px,2.95vw,74px)] items-center gap-[0.55em] rounded-lg border border-[rgba(255,255,255,0.28)] bg-[rgba(255,255,255,0.13)] px-[clamp(16px,1.35vw,34px)] text-[clamp(15px,1.08vw,27px)] font-medium tracking-[0.01em] text-on-scene shadow-inner-light backdrop-blur-md transition-[background-color,border-color,transform] duration-(--dur-quick) hover:border-[rgba(255,255,255,0.5)] hover:bg-[rgba(255,255,255,0.21)]"
+                  className="focus-ring press group inline-flex h-[clamp(44px,2.95vw,74px)] items-center gap-[0.55em] rounded-lg border border-[rgba(255,255,255,0.28)] bg-[rgba(255,255,255,0.13)] px-[clamp(16px,1.35vw,34px)] text-[clamp(15px,1.08vw,27px)] font-bold tracking-[0.01em] text-on-scene shadow-inner-light backdrop-blur-md transition-[background-color,border-color,color,scale,translate] duration-(--dur-base) ease-out hover:-translate-y-0.5 hover:border-[rgba(255,255,255,0.52)] hover:bg-[rgba(255,255,255,0.22)]"
                 >
-                  <SocialIcon id={bili.id} className="opacity-95" />
+                  <SocialIcon id={bili.id} className="opacity-95 transition-opacity duration-(--dur-base) ease-out group-hover:opacity-100" />
                   <span>{bili.label}</span>
-                  <ArrowUpRight aria-hidden className="size-[0.9em] opacity-75 transition-[transform,opacity] duration-(--dur-quick) group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:opacity-100" />
+                  <ArrowUpRight aria-hidden className="size-[0.9em] opacity-75 transition-[translate,opacity] duration-(--dur-base) ease-out group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:opacity-100" />
                 </ExternalLink>
               ) : null}
               {others.map((link) => (
                 <ExternalLink
                   key={link.id}
                   link={link}
-                  className="focus-ring press group inline-flex h-[clamp(44px,2.95vw,74px)] items-center gap-[0.55em] rounded-lg border border-[rgba(255,255,255,0.15)] bg-[rgba(12,12,12,0.52)] px-[clamp(16px,1.35vw,34px)] text-[clamp(15px,1.08vw,27px)] font-medium tracking-[0.01em] text-on-scene/88 shadow-inner-light backdrop-blur-md transition-[background-color,border-color,color,transform] duration-(--dur-quick) hover:border-[rgba(255,255,255,0.34)] hover:bg-[rgba(255,255,255,0.11)] hover:text-on-scene"
+                  className="focus-ring press group inline-flex h-[clamp(44px,2.95vw,74px)] items-center gap-[0.55em] rounded-lg border border-[rgba(255,255,255,0.15)] bg-[rgba(12,12,12,0.52)] px-[clamp(16px,1.35vw,34px)] text-[clamp(15px,1.08vw,27px)] font-bold tracking-[0.01em] text-on-scene/88 shadow-inner-light backdrop-blur-md transition-[background-color,border-color,color,scale,translate] duration-(--dur-base) ease-out hover:-translate-y-0.5 hover:border-[rgba(255,255,255,0.36)] hover:bg-[rgba(255,255,255,0.12)] hover:text-on-scene"
                 >
-                  <SocialIcon id={link.id} className="opacity-85 transition-opacity duration-(--dur-quick) group-hover:opacity-100" />
+                  <SocialIcon id={link.id} className="opacity-85 transition-opacity duration-(--dur-base) ease-out group-hover:opacity-100" />
                   <span>{link.label}</span>
                   <ArrowUpRight
                     aria-hidden
-                    className="size-[0.9em] opacity-55 transition-[transform,opacity] duration-(--dur-quick) group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:opacity-100"
+                    className="size-[0.9em] opacity-55 transition-[translate,opacity] duration-(--dur-base) ease-out group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:opacity-100"
                   />
                 </ExternalLink>
               ))}
@@ -223,7 +223,7 @@ export function HomePage({ data }: { data: VideosFile }) {
           onClick={scrollToTools}
           aria-label="向下查看小工具"
           className={cn(
-            "focus-ring group absolute bottom-4 left-1/2 z-10 flex min-h-11 min-w-11 -translate-x-1/2 cursor-pointer flex-col items-center justify-center rounded-full text-on-scene/70 [filter:drop-shadow(0_2px_10px_rgba(0,0,0,0.55))] transition-[opacity,color,transform] duration-(--dur-gentle) ease-out hover:text-on-scene md:bottom-7",
+            "focus-ring group absolute bottom-4 left-1/2 z-10 flex min-h-11 min-w-11 -translate-x-1/2 cursor-pointer flex-col items-center justify-center rounded-full text-on-scene/70 [filter:drop-shadow(0_2px_10px_rgba(0,0,0,0.55))] transition-[opacity,color,translate] duration-(--dur-gentle) ease-out hover:text-on-scene md:bottom-7",
             cueHidden && "pointer-events-none translate-y-2.5 opacity-0",
           )}
         >
@@ -233,7 +233,7 @@ export function HomePage({ data }: { data: VideosFile }) {
           />
           <ChevronDown
             aria-hidden
-            className="-mt-2 size-4.5 stroke-[1.5] animate-[cue-float_2.6s_ease-in-out_infinite] transition-transform duration-(--dur-quick) group-hover:translate-y-0.5"
+            className="-mt-2 size-4.5 stroke-[1.5] animate-[cue-float_2.6s_ease-in-out_infinite] transition-[translate] duration-(--dur-base) ease-out group-hover:translate-y-0.5"
           />
         </button>
       </section>
@@ -286,10 +286,10 @@ export function HomePage({ data }: { data: VideosFile }) {
             <Link
               to="/tools/"
               prefetch="render"
-              className="focus-ring group inline-flex items-center gap-1.5 rounded-xs text-[clamp(14px,0.88vw,19px)] text-ink-muted transition-colors duration-(--dur-quick) hover:text-ink max-md:min-h-11"
+              className="focus-ring group inline-flex items-center gap-1.5 rounded-xs text-[clamp(14px,0.88vw,19px)] font-bold text-ink-muted transition-colors duration-(--dur-base) ease-out hover:text-ink max-md:min-h-11"
             >
               <span>全部工具</span>
-              <ArrowRight aria-hidden className="size-[1em] transition-transform duration-(--dur-quick) group-hover:translate-x-0.5" />
+              <ArrowRight aria-hidden className="size-[1em] transition-[translate] duration-(--dur-base) ease-out group-hover:translate-x-1" />
             </Link>
           </div>
           <ToolGrid scrollReveal />

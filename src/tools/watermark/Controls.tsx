@@ -58,16 +58,16 @@ function PositionGrid({ value, onChange }: { value: Cell | null; onChange: (cell
       onValueChange={(v) => onChange(v as Cell)}
       orientation="horizontal"
       loop
-      className="grid w-[156px] grid-cols-3 gap-1.5"
+      className="grid w-[144px] grid-cols-3 gap-1.5"
     >
       {CELLS.map((cell) => (
         <RadioGroup.Item
           key={cell}
           value={cell}
           aria-label={CELL_NAMES[cell]}
-          className="group grid h-10 cursor-pointer place-items-center rounded-sm border border-line bg-surface-raised p-0 transition-colors duration-(--dur-quick) ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring data-[state=checked]:border-sky-line data-[state=checked]:bg-sky-soft"
+          className="group grid h-9 cursor-pointer place-items-center rounded-sm border border-transparent bg-mist p-0 transition-colors duration-(--dur-quick) ease-out hover:bg-mist-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring data-[state=checked]:bg-ink/16"
         >
-          <i aria-hidden className="size-2 rounded-[3px] bg-ink-faint group-data-[state=checked]:bg-sky" />
+          <i aria-hidden className="size-1.5 rounded-full bg-ink-faint transition-colors duration-(--dur-quick) group-data-[state=checked]:bg-ink" />
         </RadioGroup.Item>
       ))}
     </RadioGroup.Root>

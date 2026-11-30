@@ -5,7 +5,7 @@ function Kbd({ className, ...props }: React.ComponentProps<"kbd">) {
   return (
     <kbd
       className={cn(
-        "inline-flex h-5 items-center rounded-xs border border-b-2 border-line bg-surface-raised px-1.5 font-num text-keycap text-ink-muted tabular-nums",
+        "inline-flex items-center font-num text-micro font-bold tracking-[0.04em] text-ink-faint tabular-nums",
         className,
       )}
       {...props}

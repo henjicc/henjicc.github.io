@@ -17,7 +17,7 @@ type FileDropProps = {
   className?: string;
 };
 
-// 取景框是唯一的母题：拖入文件时四角向内收，不用虚线框。
+// 去卡片化投放区：常态轻盈融入平面，拖入文件时柔和点亮。
 function FileDrop({ onFiles, accept, multiple, title = "把图片拖到这里", action = "打开图片", formats, over, className }: FileDropProps) {
   const [dragging, setDragging] = useState(false);
   const input = useRef<HTMLInputElement>(null);
@@ -26,7 +26,7 @@ function FileDrop({ onFiles, accept, multiple, title = "把图片拖到这里", 
     <div
       data-over={isOver}
       className={cn(
-        "vf grid min-h-60 content-center justify-items-center gap-3 rounded-lg bg-surface-sunken px-6 py-10 text-center transition-shadow duration-(--dur-base) ease-out data-[over=true]:shadow-glow",
+        "vf grid min-h-52 content-center justify-items-center gap-3 rounded-lg bg-transparent px-6 py-8 text-center transition-colors duration-(--dur-base) ease-out data-[over=true]:bg-mist",
         className,
       )}
       onDragEnter={(e) => {
@@ -43,15 +43,15 @@ function FileDrop({ onFiles, accept, multiple, title = "把图片拖到这里", 
         onFiles(Array.from(e.dataTransfer.files));
       }}
     >
-      <span className="grid size-12 place-items-center rounded-md bg-sky-soft text-sky-text">
-        <Upload aria-hidden className="size-[22px]" />
+      <span className="grid size-11 place-items-center rounded-md bg-mist text-ink">
+        <Upload aria-hidden className="size-5" />
       </span>
-      <p className="m-0 text-[17px] leading-[1.4] font-semibold">{title}</p>
-      <Button size="sm" onClick={() => input.current?.click()}>
+      <p className="m-0 text-[16px] leading-[1.4] font-bold text-ink">{title}</p>
+      <Button size="sm" variant="primary" onClick={() => input.current?.click()}>
         <FolderOpen aria-hidden />
         {action}
       </Button>
-      {formats ? <p className="m-0 text-caption text-ink-muted">{formats}</p> : null}
+      {formats ? <p className="m-0 text-caption text-ink-faint">{formats}</p> : null}
       <input
         ref={input}
         type="file"

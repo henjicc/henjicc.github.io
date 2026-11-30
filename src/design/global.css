@@ -202,7 +202,7 @@
     stroke-width: 1.75;
   }
   ::selection {
-    background: var(--sky-soft);
+    background: rgba(255, 255, 255, 0.16);
     color: var(--ink);
   }
 }
@@ -342,7 +342,7 @@
   }
 }
 
-/* 取景框：四角各一段带圆角的短线。data-over 时向内收 8px 并变成 sky。 */
+/* 取景框：常态隐匿保持暗房平面纯净，拖入文件（data-over="true"）时四角柔亮收束提示投放。 */
 @utility vf {
   position: relative;
   &::before {
@@ -352,8 +352,9 @@
     z-index: 2;
     pointer-events: none;
     --l: var(--vf-corner, 28px);
-    border: 2px solid var(--line-strong);
+    border: 1.5px solid var(--line-strong);
     border-radius: var(--radius-lg);
+    opacity: 0;
     -webkit-mask:
       linear-gradient(#000 0 0) top left / var(--l) var(--l) no-repeat,
       linear-gradient(#000 0 0) top right / var(--l) var(--l) no-repeat,
@@ -366,11 +367,13 @@
       linear-gradient(#000 0 0) bottom right / var(--l) var(--l) no-repeat;
     transition:
       inset var(--dur-base) var(--ease-out),
+      opacity var(--dur-base) var(--ease-out),
       border-color var(--dur-base) var(--ease-out);
   }
   &[data-over="true"]::before {
     inset: calc(var(--vf-inset, 12px) + 8px);
-    border-color: var(--sky);
+    opacity: 1;
+    border-color: var(--ink);
   }
 }
 

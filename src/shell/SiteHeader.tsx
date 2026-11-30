@@ -7,7 +7,6 @@ import { Button } from "~/ui/button";
 import { IconButton } from "~/ui/icon-button";
 import { cn } from "~/ui/lib/utils";
 import { Logo } from "~/ui/logo";
-import { iconBlock } from "~/ui/tool-card";
 import { isToy, toolsHome } from "./env";
 import { sitePages } from "./nav";
 import { preloadPalette, setPaletteOpen } from "./palette";
@@ -67,33 +66,41 @@ export function SiteHeader({ mode, tool, className }: { mode: HeaderMode; tool?:
     <header className={cn("sticky top-0 z-30 [:root:fullscreen_&]:hidden", className)}>
       <div
         className={cn(
-          "flex h-17 items-center gap-6 border-b pr-[max(var(--space-4),env(safe-area-inset-right))] pl-[max(var(--space-4),env(safe-area-inset-left))] transition-[background-color,border-color,color] duration-(--dur-base) ease-out md:px-[clamp(44px,6.5vw,240px)] min-[120rem]:h-20",
+          "flex h-17 items-center gap-4 border-b pr-[max(var(--space-4),env(safe-area-inset-right))] pl-[max(var(--space-4),env(safe-area-inset-left))] transition-[background-color,border-color,color] duration-(--dur-base) ease-out min-[120rem]:h-20",
+          tool ? "md:px-6" : "md:px-[clamp(44px,6.5vw,240px)]",
           modeClass[mode],
         )}
       >
         <Link
           to="/"
           prefetch="intent"
-          className="focus-ring flex min-h-11 items-center gap-2.5 rounded-sm text-[clamp(15px,0.9vw,20px)] font-semibold tracking-[0.03em] whitespace-nowrap"
+          className="focus-ring flex min-h-11 items-center gap-2.5 rounded-sm text-[clamp(15px,0.9vw,20px)] font-bold tracking-[0.03em] whitespace-nowrap"
         >
           <Logo size={22} />
           <span>{site.name}</span>
         </Link>
 
         {tool ? (
-          <div className="hidden min-w-0 items-center gap-2 text-ui text-ink-muted md:flex">
+          <div className="hidden min-w-0 items-center gap-1.5 text-ui text-ink-muted md:flex">
+            <span aria-hidden className="text-line-strong">
+              /
+            </span>
             {toolsHome ? (
               <>
-                <Link to={toolsHome} prefetch="render" className="focus-ring rounded-xs hover:text-ink">
+                <Link
+                  to={toolsHome}
+                  prefetch="render"
+                  className="focus-ring inline-flex h-8 items-center rounded-sm px-2 text-caption font-bold text-ink-muted transition-[background-color,color] duration-(--dur-quick) ease-out hover:bg-mist hover:text-ink"
+                >
                   小工具
                 </Link>
-                <span aria-hidden>/</span>
+                <span aria-hidden className="text-line-strong">
+                  /
+                </span>
               </>
             ) : null}
-            <b className="inline-flex items-center gap-2 font-semibold whitespace-nowrap text-ink">
-              <span className={iconBlock(false, "sm")}>
-                <tool.icon aria-hidden />
-              </span>
+            <b className="inline-flex items-center gap-2 px-1.5 font-bold whitespace-nowrap text-ink">
+              <tool.icon aria-hidden className="size-4 text-ink-muted" />
               <span>{tool.name}</span>
             </b>
             {toolsHome ? (

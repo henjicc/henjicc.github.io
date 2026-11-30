@@ -287,39 +287,82 @@
   background-size: 16px 16px;
 }
 
-/* 情绪工具卡：纯黑灰白暗房质感 + 鼠标跟随微光 + GPU 合成层顺滑浮升 */
+/* 情绪工具卡：致敬早期 800px 柔和玻璃高光，叠加 1px 玻璃倒角折射边光与邻卡近场感应，离开时缓慢柔散 */
 @utility mood-card {
   --mx: 50%;
   --my: 38%;
+  --rim: 0;
   position: relative;
   overflow: hidden;
   border-radius: var(--radius-lg);
-  border: 1px solid var(--line);
-  background: var(--surface);
-  box-shadow: var(--inner-light);
+  border: 1px solid rgba(255, 255, 255, 0.085);
+  background: rgba(17, 17, 18, 0.94);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
   transition:
-    transform 320ms var(--ease-out),
-    border-color var(--dur-base) var(--ease-out),
-    background-color var(--dur-base) var(--ease-out),
-    box-shadow 320ms var(--ease-out);
+    transform 360ms var(--ease-out),
+    border-color 420ms var(--ease-out),
+    background-color 420ms var(--ease-out),
+    box-shadow 480ms var(--ease-out);
+  /* 宽幅柔雾玻璃漫反射面光（多段衰减消除暗部色带，离开时 1.1s 缓慢柔散） */
   &::before {
     content: "";
     position: absolute;
     inset: 0;
     z-index: 2;
     pointer-events: none;
-    background: radial-gradient(320px circle at var(--mx) var(--my), rgb(255 255 255 / 0.08), transparent 68%);
+    border-radius: inherit;
+    background: radial-gradient(
+      760px circle at var(--mx) var(--my),
+      rgba(232, 240, 248, 0.115) 0%,
+      rgba(206, 222, 238, 0.055) 18%,
+      rgba(255, 255, 255, 0.018) 38%,
+      transparent 56%
+    );
     opacity: 0;
-    transition: opacity var(--dur-gentle) var(--ease-out);
+    transition: opacity 1100ms var(--ease-out);
+  }
+  /* 1px 玻璃倒角高光描边（仅沿圆角边缘折射，光标靠近邻卡边缘也会柔亮） */
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    pointer-events: none;
+    border-radius: inherit;
+    padding: 1px;
+    background: radial-gradient(
+      440px circle at var(--mx) var(--my),
+      rgba(255, 255, 255, 0.58) 0%,
+      rgba(210, 226, 242, 0.22) 34%,
+      transparent 68%
+    );
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    mask-composite: exclude;
+    opacity: var(--rim);
+    transition: opacity 900ms var(--ease-out);
   }
   &:hover {
-    transform: translate3d(0, -5px, 0);
-    border-color: var(--line-strong);
-    background: var(--surface-raised);
-    box-shadow: var(--shadow-lift), var(--inner-light);
+    transform: translate3d(0, -4px, 0);
+    border-color: rgba(255, 255, 255, 0.15);
+    background: rgba(21, 21, 23, 0.98);
+    box-shadow:
+      0 22px 54px rgba(0, 0, 0, 0.55),
+      0 0 36px rgba(215, 230, 245, 0.06),
+      inset 0 1px 0 rgba(255, 255, 255, 0.09);
   }
   &:hover::before {
     opacity: 1;
+    transition: opacity 380ms var(--ease-out);
+  }
+  &:hover::after {
+    opacity: 1;
+    transition: opacity 300ms var(--ease-out);
   }
   &:active {
     transform: translate3d(0, -1px, 0) scale(0.988);

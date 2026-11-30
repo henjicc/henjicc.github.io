@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { isToy } from "~/shell/env";
 import { prefersReducedMotion } from "~/shell/media";
 import { toolPath } from "~/tools/lookup";
@@ -115,7 +115,43 @@ const toolStages: Record<string, () => ReactNode> = {
  */
 export function ToolGrid({ scrollReveal = false, className }: { scrollReveal?: boolean; className?: string }) {
   const gridRef = useRef<HTMLDivElement>(null);
+  const rafRef = useRef<number>(0);
   const [revealState, setRevealState] = useState<"hidden" | "visible" | undefined>(undefined);
+
+  useEffect(() => () => cancelAnimationFrame(rafRef.current), []);
+
+  // 网格级近场玻璃边光：一帧内批量读取并更新所有工具卡的相对坐标，光标滑过某张卡边缘时相邻卡片的 1px 玻璃倒角也会柔和泛光。
+  function handlePointerMove(e: PointerEvent<HTMLDivElement>) {
+    const grid = gridRef.current;
+    if (!grid) return;
+    const { clientX, clientY } = e;
+    if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    rafRef.current = requestAnimationFrame(() => {
+      rafRef.current = 0;
+      const cards = grid.querySelectorAll<HTMLElement>("[data-glass-card]");
+      const coords = Array.from(cards, (card) => {
+        const rect = card.getBoundingClientRect();
+        return { card, x: clientX - rect.left, y: clientY - rect.top };
+      });
+      for (const { card, x, y } of coords) {
+        card.style.setProperty("--mx", `${x}px`);
+        card.style.setProperty("--my", `${y}px`);
+        card.style.setProperty("--rim", "0.85");
+      }
+    });
+  }
+
+  function handlePointerLeave() {
+    const grid = gridRef.current;
+    if (!grid) return;
+    if (rafRef.current) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = 0;
+    }
+    for (const card of grid.querySelectorAll<HTMLElement>("[data-glass-card]")) {
+      card.style.setProperty("--rim", "0");
+    }
+  }
 
   useEffect(() => {
     if (!scrollReveal || prefersReducedMotion()) return;
@@ -147,7 +183,12 @@ export function ToolGrid({ scrollReveal = false, className }: { scrollReveal?: b
   const desktopCols = !isToy ? (tools.length === 4 ? "xl:grid-cols-4" : "lg:grid-cols-3") : undefined;
 
   return (
-    <div ref={gridRef} className={cn("grid grid-cols-1 gap-5 sm:grid-cols-2 md:gap-6 min-[120rem]:gap-8", desktopCols, className)}>
+    <div
+      ref={gridRef}
+      onPointerMove={handlePointerMove}
+      onPointerLeave={handlePointerLeave}
+      className={cn("grid grid-cols-1 gap-5 sm:grid-cols-2 md:gap-6 min-[120rem]:gap-8", desktopCols, className)}
+    >
       {tools.map((t, idx) => (
         <ToolCard
           key={t.id}

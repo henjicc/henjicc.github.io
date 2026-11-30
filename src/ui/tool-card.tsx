@@ -79,20 +79,20 @@ function ToolCard({ name, summary, icon: Icon, status = "live", to, href, onClic
 
   if (plan) {
     return (
-      <div className={cn(shared, "opacity-80")} data-reveal={revealState} style={style}>
+      <div data-glass-card className={cn(shared, "opacity-80")} data-reveal={revealState} style={style}>
         {body}
       </div>
     );
   }
   if (to) {
     return (
-      <Link to={to} prefetch="intent" onClick={onClick} onPointerMove={trackSpotlight} data-reveal={revealState} className={shared} style={style}>
+      <Link data-glass-card to={to} prefetch="intent" onClick={onClick} onPointerMove={trackSpotlight} data-reveal={revealState} className={shared} style={style}>
         {body}
       </Link>
     );
   }
   return (
-    <a href={href} target="_blank" rel="noreferrer" onClick={onClick} onPointerMove={trackSpotlight} data-reveal={revealState} className={shared} style={style}>
+    <a data-glass-card href={href} target="_blank" rel="noreferrer" onClick={onClick} onPointerMove={trackSpotlight} data-reveal={revealState} className={shared} style={style}>
       {body}
     </a>
   );

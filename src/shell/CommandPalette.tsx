@@ -34,7 +34,7 @@ export default function CommandPalette() {
 
   function go(to: string) {
     setPaletteOpen(false);
-    void navigate(to, { viewTransition: true });
+    void navigate(to);
   }
 
   const pages = isToy ? [] : sitePages;

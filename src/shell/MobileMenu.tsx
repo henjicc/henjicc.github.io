@@ -27,7 +27,7 @@ export default function MobileMenu({ open, onOpenChange }: { open: boolean; onOp
               <Link
                 key={p.path}
                 to={p.path}
-                viewTransition
+                prefetch="intent"
                 aria-current={current ? "page" : undefined}
                 onClick={() => onOpenChange(false)}
                 className={cn(row, current && "border-sky-line bg-sky-soft text-sky-text hover:bg-sky-soft [&_svg]:text-sky-text")}

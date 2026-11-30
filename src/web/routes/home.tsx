@@ -1,11 +1,13 @@
 import { showVideos } from "~/content/site";
 import { videoFile } from "~/content/video-data";
 import { HomePage } from "~/pages/HomePage";
+import { sceneUrl } from "~/pages/scene";
 import type { ShellHandle } from "~/shell/handle";
 import { pageMeta } from "~/shell/meta";
 import type { Route } from "./+types/home";
 
 export const meta = () => pageMeta({});
+export const links: Route.LinksFunction = () => [{ rel: "preload", as: "image", href: sceneUrl, fetchPriority: "high" }];
 export const handle: ShellHandle = { header: "scene" };
 
 // 预渲染时运行：首页只用到最新一期和最近 6 期，其余视频不随首页发出去；不显示视频时一期也不发

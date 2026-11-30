@@ -9,7 +9,7 @@ export function NotFoundPage() {
         <h1 className="m-0 text-title-1 text-on-scene md:text-display">这里起雾了</h1>
         <p className="m-0 text-body-lg text-on-scene-muted">找不到这个页面</p>
         <Button asChild variant="primary" size="lg" className="mt-4">
-          <Link to="/" viewTransition>
+          <Link to="/" prefetch="intent">
             回首页
           </Link>
         </Button>

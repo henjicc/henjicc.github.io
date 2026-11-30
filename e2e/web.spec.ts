@@ -101,12 +101,12 @@ test("关于：介绍和各平台主页", async ({ page }) => {
   }
 });
 
-test("全站固定深色夜雾，不显示明暗切换按钮", async ({ page }) => {
+test("全站固定纯暗色黑白灰，不显示明暗切换按钮", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await page.goto("/");
   await expect(page.getByRole("button", { name: /切换主题/ })).toHaveCount(0);
   const ground = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--ground").trim());
-  expect(ground).toBe("#0a0e0c");
+  expect(ground).toBe("#090909");
 });
 
 test("从工具箱打开随机抽取，抽一次", async ({ page }) => {

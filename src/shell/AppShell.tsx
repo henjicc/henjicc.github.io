@@ -45,7 +45,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           mode={handle.tool ? "solid" : headerMode}
           tool={tool}
           // 场景页的顶栏悬浮压在照片上，不占位
-          className={handle.header === "scene" && !handle.tool ? "-mb-17" : undefined}
+          className={handle.header === "scene" && !handle.tool ? "-mb-17 min-[120rem]:-mb-20" : undefined}
         />
       )}
       <main>{children}</main>

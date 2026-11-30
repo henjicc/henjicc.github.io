@@ -5,7 +5,6 @@ import { Button } from "~/ui/button";
 import { IconButton } from "~/ui/icon-button";
 import { cn } from "~/ui/lib/utils";
 import { iconBlock } from "~/ui/tool-card";
-import { toolTransition } from "~/ui/vt";
 import { toolsHome } from "../env";
 import { BottomSheet, SHEET_PEEK } from "./BottomSheet";
 import { ActionSlot } from "./ActionSlot";
@@ -49,18 +48,18 @@ export function MobileToolLayout({ setStage, ...p }: ToolLayoutProps) {
   function back() {
     // 直接打开的工具页没有站内历史，返回就去工具列表
     if (location.key !== "default") void navigate(-1);
-    else if (toolsHome) void navigate(toolsHome, { viewTransition: true });
+    else if (toolsHome) void navigate(toolsHome);
   }
 
   return (
     <div className="fixed inset-0 z-40 grid grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden bg-ground text-ink">
       <header className="flex h-[calc(52px+env(safe-area-inset-top))] items-center gap-2.5 border-b border-line bg-surface px-2 pt-[env(safe-area-inset-top)]">
         {toolsHome ? <IconButton icon={ChevronLeft} label="返回" onClick={back} className="size-11 [&_svg]:size-5" /> : <span className="w-2" />}
-        <span className={iconBlock(false, "sm")} {...toolTransition(p.tool.id, "icon")}>
+        <span className={iconBlock(false, "sm")}>
           <p.tool.icon aria-hidden />
         </span>
         <h1 className="m-0 text-[16px] leading-none font-bold">
-          <span {...toolTransition(p.tool.id, "name")}>{p.tool.name}</span>
+          <span>{p.tool.name}</span>
         </h1>
         {p.immersive ? (
           <IconButton

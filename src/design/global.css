@@ -1,4 +1,4 @@
-/* Tailwind 入口：把静林夜雾令牌映射成工具类，外加少量组件共用的样式和动效。数值只来自 tokens.css。 */
+/* Tailwind 入口：把纯黑灰白夜色令牌映射成工具类，外加少量组件共用的样式和动效。数值只来自 tokens.css。 */
 @import "tailwindcss" source("../");
 @import "./tokens.css";
 /*
@@ -54,7 +54,7 @@
   --color-on-scene-muted: var(--on-scene-muted);
   --color-on-scene-faint: var(--on-scene-faint);
 
-  /* shadcn 组件用的语义名，全部指向静林夜雾令牌（变量定义在下面的 :root） */
+  /* shadcn 组件用的语义名，全部指向统一令牌 */
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -150,7 +150,6 @@
 @layer base {
   html {
     background: var(--ground);
-    scroll-behavior: smooth;
     -webkit-text-size-adjust: 100%;
   }
   /* 细的圆角滚动条：Windows 上控制栏、文本框、命令面板和抽屉里都会露出来。scrollbar-width 不继承，所以每个元素都写；
@@ -201,13 +200,11 @@
   h3 {
     text-wrap: balance;
   }
-  /* 中文段落最后一行不留一个字孤零零地占一行 */
   p,
   li,
   dd {
     text-wrap: pretty;
   }
-  /* Lucide 描边统一 1.75 */
   .lucide {
     flex: none;
     stroke-width: 1.75;
@@ -218,38 +215,17 @@
   }
 }
 
-/* 内容最宽 1140px；桌面左右留白 space-12，手机 space-4 */
+/*
+ * 16:9 宽屏与 4K 100% 缩放友好的流式版心：
+ * 不再锁死在 1140px 导致 4K 屏幕两侧留出上千像素空边、文字悬在中间；
+ * 桌面端固定沿左侧约 6.5vw 起笔，既靠左舒展又在 1440p / 1080p / 4K 下保持一致的 16:9 画面比例。
+ */
 @utility wrap {
   width: 100%;
-  max-width: calc(1140px + 2 * var(--space-12));
   margin-inline: auto;
   padding-inline: max(var(--space-4), env(safe-area-inset-left, 0px));
   @media (width >= 48rem) {
-    padding-inline: var(--space-12);
-  }
-}
-
-/* 首屏照片上缓慢漂移的两层雾，周期 dur-ambient；减少动效时停下。 */
-@utility fog {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  overflow: hidden;
-  pointer-events: none;
-  &::before,
-  &::after {
-    content: "";
-    position: absolute;
-    inset: -18% -28%;
-    background:
-      radial-gradient(28% 22% at 24% 58%, rgb(236 246 241 / 0.16), transparent 72%),
-      radial-gradient(26% 18% at 74% 38%, rgb(236 246 241 / 0.12), transparent 72%);
-    animation: fog-drift var(--dur-ambient) var(--ease-linear) infinite alternate;
-  }
-  &::after {
-    animation-direction: alternate-reverse;
-    animation-duration: 58s;
-    opacity: 0.72;
+    padding-inline: clamp(44px, 6.5vw, 240px);
   }
 }
 
@@ -282,11 +258,11 @@
   border-radius: var(--radius-lg);
   box-shadow: var(--inner-light);
   color: var(--on-scene);
-  backdrop-filter: blur(var(--blur-mist)) saturate(1.2);
-  -webkit-backdrop-filter: blur(var(--blur-mist)) saturate(1.2);
+  backdrop-filter: blur(var(--blur-mist));
+  -webkit-backdrop-filter: blur(var(--blur-mist));
 }
 
-/* 场景：照片 + 竖向渐变遮罩，让山林轮廓透出来，底部自然沉入 ground。照片地址由 --scene-img 传入。 */
+/* 场景：用于 404 等次级全屏照片页；纯黑中性渐变收尾，不带绿偏。 */
 @utility scene {
   position: relative;
   isolation: isolate;
@@ -313,13 +289,13 @@
   }
 }
 
-/* 极细微暗房胶片质感点阵，铺在情绪网格微场景底层 */
+/* 极细中性微点阵，铺在情绪网格微场景底层 */
 @utility stage-dots {
-  background-image: radial-gradient(rgb(160 185 174 / 0.14) 1px, transparent 1px);
+  background-image: radial-gradient(rgb(255 255 255 / 0.11) 1px, transparent 1px);
   background-size: 16px 16px;
 }
 
-/* 情绪工具卡：鼠标跟随微光 + 细腻浮升 */
+/* 情绪工具卡：纯黑灰白暗房质感 + 鼠标跟随微光 + GPU 合成层顺滑浮升 */
 @utility mood-card {
   --mx: 50%;
   --my: 38%;
@@ -330,22 +306,22 @@
   background: var(--surface);
   box-shadow: var(--inner-light);
   transition:
-    transform var(--dur-base) var(--ease-out),
+    transform 320ms var(--ease-out),
     border-color var(--dur-base) var(--ease-out),
     background-color var(--dur-base) var(--ease-out),
-    box-shadow var(--dur-base) var(--ease-out);
+    box-shadow 320ms var(--ease-out);
   &::before {
     content: "";
     position: absolute;
     inset: 0;
     z-index: 2;
     pointer-events: none;
-    background: radial-gradient(280px circle at var(--mx) var(--my), rgb(6 182 255 / 0.11), transparent 68%);
+    background: radial-gradient(320px circle at var(--mx) var(--my), rgb(255 255 255 / 0.08), transparent 68%);
     opacity: 0;
     transition: opacity var(--dur-gentle) var(--ease-out);
   }
   &:hover {
-    transform: translateY(-4px);
+    transform: translate3d(0, -5px, 0);
     border-color: var(--line-strong);
     background: var(--surface-raised);
     box-shadow: var(--shadow-lift), var(--inner-light);
@@ -354,12 +330,27 @@
     opacity: 1;
   }
   &:active {
-    transform: translateY(-1px) scale(0.988);
+    transform: translate3d(0, -1px, 0) scale(0.988);
     transition-duration: var(--dur-instant);
   }
 }
 
-/* 取景框：四角各一段带圆角的短线（整圈圆角描边只露出四个角）。data-over 时向内收 8px 并变成 sky。 */
+/* 滚动入场容器：未进视口时蓄势待发，进入视口后由 GPU 合成层顺滑交错浮现 */
+@utility reveal-item {
+  transition:
+    opacity 720ms var(--ease-out),
+    transform 720ms var(--ease-out);
+  &[data-reveal="hidden"] {
+    opacity: 0;
+    transform: translate3d(0, 34px, 0) scale(0.975);
+  }
+  &[data-reveal="visible"] {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+/* 取景框：四角各一段带圆角的短线。data-over 时向内收 8px 并变成 sky。 */
 @utility vf {
   position: relative;
   &::before {
@@ -391,7 +382,7 @@
   }
 }
 
-/* 菜单按钮展开时三条线变成关闭的 X（Lucide menu 图标的三条 path，y 分别是 5、12、19）。用样式变形，不为它多加载一个图标 */
+/* 菜单按钮展开时三条线变成关闭的 X */
 @utility menu-x {
   & path {
     transform-box: view-box;
@@ -411,26 +402,19 @@
   }
 }
 
-/* 取景框里再放一个带取景框的区域（如舞台里的拖放区）时，只留外面那一圈 */
 .vf .vf::before {
   content: none;
 }
 
-/* 静林入场 / 退场 / 呼吸向下引导 */
+/* 纯 GPU 合成动画：无大面积实时模糊重绘，4K 高刷屏保持满帧 */
 @keyframes mist-in {
   from {
     opacity: 0;
-    transform: translateY(14px);
+    transform: translate3d(0, 18px, 0);
   }
   to {
     opacity: 1;
-    transform: none;
-  }
-}
-@keyframes mist-out {
-  to {
-    opacity: 0;
-    transform: translateY(-6px);
+    transform: translate3d(0, 0, 0);
   }
 }
 @keyframes fade-in {
@@ -455,20 +439,10 @@
     transform: translateY(24px);
   }
 }
-@keyframes fog-drift {
-  from {
-    transform: translate3d(-4%, 0, 0);
-    opacity: 0.78;
-  }
-  to {
-    transform: translate3d(4%, -1.5%, 0);
-    opacity: 1;
-  }
-}
 @keyframes cue-stem {
   0%,
   100% {
-    opacity: 0.35;
+    opacity: 0.32;
     transform: scaleY(0.84);
   }
   50% {
@@ -480,50 +454,28 @@
   0%,
   100% {
     opacity: 0.48;
-    transform: translateY(0);
+    transform: translate3d(0, 0, 0);
   }
   50% {
     opacity: 0.96;
-    transform: translateY(5px);
+    transform: translate3d(0, 6px, 0);
   }
 }
 @keyframes scan-sweep {
   0% {
-    transform: translateX(-110%);
+    transform: translate3d(-110%, 0, 0);
     opacity: 0;
   }
   25% {
     opacity: 0.9;
   }
   100% {
-    transform: translateX(240%);
+    transform: translate3d(240%, 0, 0);
     opacity: 0;
   }
 }
 
-/* 页面过渡：旧页面淡隐、新页面柔和上浮；同名元素（顶栏、工具名字）在两页之间衔接 */
-::view-transition-old(root) {
-  animation: mist-out var(--dur-quick) var(--ease-in) both;
-}
-::view-transition-new(root) {
-  animation: mist-in var(--dur-gentle) var(--ease-out) 60ms both;
-}
-::view-transition-group(*) {
-  animation-duration: var(--dur-gentle);
-  animation-timing-function: var(--ease-in-out);
-}
-::view-transition-old(*.tool-name),
-::view-transition-new(*.tool-name) {
-  height: 100%;
-  width: auto;
-  object-fit: contain;
-  object-position: left center;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
   *,
   *::before,
   *::after {
@@ -531,14 +483,5 @@
     animation-iteration-count: 1 !important;
     animation-delay: 0ms !important;
     transition-duration: 1ms !important;
-  }
-  ::view-transition-old(root) {
-    animation: fade-out var(--dur-quick) linear both !important;
-  }
-  ::view-transition-new(root) {
-    animation: fade-in var(--dur-quick) linear both !important;
-  }
-  ::view-transition-group(*) {
-    animation-duration: 1ms !important;
   }
 }

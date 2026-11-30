@@ -8,7 +8,6 @@ import { IconButton } from "~/ui/icon-button";
 import { cn } from "~/ui/lib/utils";
 import { Logo } from "~/ui/logo";
 import { iconBlock } from "~/ui/tool-card";
-import { toolTransition } from "~/ui/vt";
 import { isToy, toolsHome } from "./env";
 import { sitePages } from "./nav";
 import { preloadPalette, setPaletteOpen } from "./palette";
@@ -17,11 +16,11 @@ export type HeaderMode = "scene" | "bar" | "solid";
 
 const modeClass: Record<HeaderMode, string> = {
   scene: "border-transparent bg-transparent text-on-scene",
-  bar: "border-line bg-[rgba(10,14,12,0.74)] text-ink backdrop-blur-(--blur-bar) backdrop-saturate-125",
-  solid: "border-line bg-[rgba(10,14,12,0.86)] text-ink backdrop-blur-(--blur-bar)",
+  bar: "border-line bg-[rgba(9,9,9,0.82)] text-ink backdrop-blur-(--blur-bar)",
+  solid: "border-line bg-[rgba(9,9,9,0.9)] text-ink backdrop-blur-(--blur-bar)",
 };
 
-/** 首页首屏：透明悬浮压在雾林照片上，滚过首屏后平滑浮现极轻雾层实底。 */
+/** 首页首屏：透明悬浮压在照片上，滚过首屏后平滑浮现纯黑半透顶栏。 */
 export function useSceneHeaderMode(scene: boolean): HeaderMode {
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
@@ -41,7 +40,6 @@ function MobileMenu({ scene }: { scene: boolean }) {
   const [loaded, setLoaded] = useState(false);
   return (
     <>
-      {/* 菜单开着时整页（包括这个按钮）被 Radix 设成不可点，点它其实是点在菜单外面，菜单照样会关上 */}
       <IconButton
         icon={Menu}
         label={open ? "关闭菜单" : "菜单"}
@@ -66,14 +64,18 @@ export function SiteHeader({ mode, tool, className }: { mode: HeaderMode; tool?:
   const nav = isToy ? [] : sitePages.filter((p) => p.inNav);
   return (
     // 工具全屏时整页（html）进入全屏，轻提示和弹窗才能显示出来；顶栏在全屏里收起
-    <header data-vt className={cn("sticky top-0 z-30 [view-transition-name:site-head] [:root:fullscreen_&]:hidden", className)}>
+    <header className={cn("sticky top-0 z-30 [:root:fullscreen_&]:hidden", className)}>
       <div
         className={cn(
-          "flex h-17 items-center gap-6 border-b pr-[max(var(--space-4),env(safe-area-inset-right))] pl-[max(var(--space-4),env(safe-area-inset-left))] transition-[background-color,border-color,color,backdrop-filter] duration-(--dur-base) ease-out md:px-12",
+          "flex h-17 items-center gap-6 border-b pr-[max(var(--space-4),env(safe-area-inset-right))] pl-[max(var(--space-4),env(safe-area-inset-left))] transition-[background-color,border-color,color] duration-(--dur-base) ease-out md:px-[clamp(44px,6.5vw,240px)] min-[120rem]:h-20",
           modeClass[mode],
         )}
       >
-        <Link to="/" viewTransition className="focus-ring flex min-h-11 items-center gap-2.5 rounded-sm text-[15px] font-semibold tracking-[0.03em] whitespace-nowrap">
+        <Link
+          to="/"
+          prefetch="intent"
+          className="focus-ring flex min-h-11 items-center gap-2.5 rounded-sm text-[clamp(15px,0.9vw,20px)] font-semibold tracking-[0.03em] whitespace-nowrap"
+        >
           <Logo size={22} />
           <span>{site.name}</span>
         </Link>
@@ -82,17 +84,17 @@ export function SiteHeader({ mode, tool, className }: { mode: HeaderMode; tool?:
           <div className="hidden min-w-0 items-center gap-2 text-ui text-ink-muted md:flex">
             {toolsHome ? (
               <>
-                <Link to={toolsHome} viewTransition className="focus-ring rounded-xs hover:text-sky-text">
+                <Link to={toolsHome} prefetch="render" className="focus-ring rounded-xs hover:text-ink">
                   小工具
                 </Link>
                 <span aria-hidden>/</span>
               </>
             ) : null}
             <b className="inline-flex items-center gap-2 font-semibold whitespace-nowrap text-ink">
-              <span className={iconBlock(false, "sm")} {...toolTransition(tool.id, "icon")}>
+              <span className={iconBlock(false, "sm")}>
                 <tool.icon aria-hidden />
               </span>
-              <span {...toolTransition(tool.id, "name")}>{tool.name}</span>
+              <span>{tool.name}</span>
             </b>
             {toolsHome ? (
               <Button variant="ghost" size="sm" onClick={() => setPaletteOpen(true)} onPointerEnter={() => void preloadPalette()}>
@@ -108,20 +110,20 @@ export function SiteHeader({ mode, tool, className }: { mode: HeaderMode; tool?:
             <nav
               aria-label="主导航"
               className={cn(
-                "hidden items-center gap-1 rounded-md px-1.5 py-1 transition-[background-color,border-color,backdrop-filter] duration-(--dur-base) ease-out md:flex",
-                scene && "border border-[rgba(255,255,255,0.14)] bg-[rgba(10,16,13,0.28)] backdrop-blur-md",
+                "hidden items-center gap-1 rounded-md px-1.5 py-1 transition-[background-color,border-color] duration-(--dur-base) ease-out md:flex",
+                scene && "border border-[rgba(255,255,255,0.14)] bg-[rgba(12,12,12,0.38)] backdrop-blur-md",
               )}
             >
               {nav.map((p) => (
                 <NavLink
                   key={p.path}
                   to={p.path}
-                  viewTransition
+                  prefetch="render"
                   className={({ isActive }) =>
                     cn(
-                      "focus-ring relative inline-flex h-8 items-center rounded-sm px-3 text-ui opacity-80 transition-[opacity,background-color,color] duration-(--dur-quick) ease-out hover:bg-mist hover:opacity-100",
+                      "focus-ring relative inline-flex h-8 items-center rounded-sm px-3 text-[clamp(14px,0.82vw,17px)] opacity-80 transition-[opacity,background-color,color] duration-(--dur-quick) ease-out hover:bg-mist hover:opacity-100 min-[120rem]:h-9 min-[120rem]:px-4",
                       isActive && "opacity-100 text-on-scene",
-                      isActive && !scene && "text-sky-text",
+                      isActive && !scene && "text-ink",
                     )
                   }
                 >

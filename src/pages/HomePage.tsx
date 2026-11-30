@@ -38,7 +38,7 @@ function ChannelProse({ profile }: { profile: VideosFile["profile"] }) {
   }
   if (!parts.length) return null;
   return (
-    <p className="mt-3 mb-0 animate-mist-in text-ui leading-[1.7] font-normal text-on-scene-faint [animation-delay:140ms]">
+    <p className="mt-3 mb-0 animate-mist-in text-[clamp(14px,0.92vw,21px)] leading-[1.7] font-normal text-on-scene-faint [animation-delay:140ms] min-[120rem]:mt-4">
       {parts.map((part, i) => (
         <span key={i}>
           {i > 0 ? "，" : null}
@@ -50,43 +50,98 @@ function ChannelProse({ profile }: { profile: VideosFile["profile"] }) {
   );
 }
 
+/**
+ * 首屏背景照片：配合路由级 preload 提前拉取，在纯黑灰过渡底色上从柔和模糊平滑清晰浮现，避免图片解码后突然蹦出。
+ * 不用逐帧 JS 改 transform，避免在 4K 高刷屏上和原生滚动打架导致掉帧。
+ */
+function HeroBackdrop() {
+  const imgRef = useRef<HTMLImageElement>(null);
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    const img = imgRef.current;
+    if (!img) return;
+    let alive = true;
+    const reveal = () => {
+      const done = () => {
+        if (!alive) return;
+        requestAnimationFrame(() => {
+          if (alive) setReady(true);
+        });
+      };
+      if (typeof img.decode === "function") {
+        img.decode().then(done, done);
+      } else {
+        done();
+      }
+    };
+    if (img.complete && img.naturalWidth > 0) {
+      reveal();
+    } else {
+      img.addEventListener("load", reveal, { once: true });
+      img.addEventListener("error", () => alive && setReady(true), { once: true });
+    }
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  return (
+    <div aria-hidden className="pointer-events-none absolute inset-0 -z-2 overflow-hidden bg-[linear-gradient(180deg,#1d2022_0%,#111214_48%,#090909_100%)]">
+      <img
+        ref={imgRef}
+        src={sceneUrl}
+        alt=""
+        fetchPriority="high"
+        decoding="async"
+        className={cn(
+          "h-full w-full object-cover object-[center_28%] transition-[opacity,filter,transform] duration-[950ms] ease-out will-change-[opacity,filter,transform]",
+          ready ? "scale-100 opacity-100 blur-0" : "scale-[1.06] opacity-0 blur-[20px]",
+        )}
+      />
+    </div>
+  );
+}
+
 export function HomePage({ data }: { data: VideosFile }) {
   const [bili, ...others] = site.social;
   const [latest, ...recent] = data.videos;
   const feature = showVideos && latest;
 
-  const bgRef = useRef<HTMLDivElement>(null);
-  const contentRef = useRef<HTMLDivElement>(null);
+  const toolsHeadRef = useRef<HTMLDivElement>(null);
   const [cueHidden, setCueHidden] = useState(false);
+  const [toolsHeadReveal, setToolsHeadReveal] = useState<"hidden" | "visible" | undefined>(undefined);
 
-  // 首屏滚动视差与向下箭头显隐：向下滚时山林轻柔放大沉降、文案渐隐，进入第二屏情绪网格。
+  // 仅在越过 40px 阈值时更新向下箭头状态，滚动期间零 DOM 写操作，4K 保持满帧丝滑。
   useEffect(() => {
-    const reduced = prefersReducedMotion();
-    let raf = 0;
-    const sync = () => {
-      raf = 0;
-      const y = window.scrollY;
-      setCueHidden(y > 40);
-      if (reduced) return;
-      const h = window.innerHeight || 800;
-      const p = Math.min(1, y / h);
-      if (bgRef.current) {
-        bgRef.current.style.transform = `translate3d(0, ${(y * 0.2).toFixed(1)}px, 0) scale(${(1 + p * 0.07).toFixed(3)})`;
-      }
-      if (contentRef.current) {
-        contentRef.current.style.transform = `translate3d(0, ${(-y * 0.13).toFixed(1)}px, 0)`;
-        contentRef.current.style.opacity = String(Math.max(0, 1 - p * 1.3));
-      }
-    };
-    const onScroll = () => {
-      if (!raf) raf = requestAnimationFrame(sync);
-    };
+    const sync = () => setCueHidden(window.scrollY > 40);
     sync();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => {
-      window.removeEventListener("scroll", onScroll);
-      if (raf) cancelAnimationFrame(raf);
-    };
+    window.addEventListener("scroll", sync, { passive: true });
+    return () => window.removeEventListener("scroll", sync);
+  }, []);
+
+  // 第二屏标题随滚动进入视口时顺滑上浮
+  useEffect(() => {
+    if (prefersReducedMotion()) return;
+    const el = toolsHeadRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    if (el.getBoundingClientRect().top < window.innerHeight * 0.92) {
+      setToolsHeadReveal("hidden");
+      const id = requestAnimationFrame(() => setToolsHeadReveal("visible"));
+      return () => cancelAnimationFrame(id);
+    }
+    setToolsHeadReveal("hidden");
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setToolsHeadReveal("visible");
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.2 },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
   }, []);
 
   function scrollToTools() {
@@ -95,44 +150,38 @@ export function HomePage({ data }: { data: VideosFile }) {
 
   return (
     <>
-      {/* 第一幕：100% 全屏静林封面 */}
-      <section className="relative isolate flex min-h-svh flex-col justify-end overflow-hidden pt-28 pb-20 text-on-scene md:pb-24">
-        <div
-          ref={bgRef}
-          aria-hidden
-          className="pointer-events-none absolute -inset-[3%] -z-3 bg-cover bg-[center_28%] bg-no-repeat will-change-transform"
-          style={{ backgroundImage: `url(${sceneUrl})` }}
-        />
-        <div aria-hidden className="fog" />
-        {/* 竖向自然遮罩：保留山脊与松林层次，底部丝滑沉入 ground */}
+      {/* 第一幕：100% 全屏封面，16:9 靠左舒展排版 */}
+      <section className="relative isolate flex min-h-svh flex-col justify-end overflow-hidden pt-28 pb-20 text-on-scene md:pb-[clamp(76px,9vh,132px)]">
+        <HeroBackdrop />
+        {/* 纯黑中性渐变遮罩，无绿偏，底部无缝溶入 #090909 */}
         <div
           aria-hidden
           className="pointer-events-none absolute inset-0 -z-1 bg-[linear-gradient(180deg,var(--scene-veil-top)_0%,var(--scene-veil-mid)_46%,var(--scene-veil-low)_84%,var(--scene-veil-end)_100%)]"
         />
 
         <div
-          ref={contentRef}
           className={cn(
             "wrap relative z-1 grid items-end gap-8 md:gap-12",
             feature && "min-[68.75rem]:grid-cols-[minmax(0,1.12fr)_minmax(0,1fr)] min-[68.75rem]:gap-16",
           )}
         >
-          <div>
-            <h1 className="m-0 animate-mist-in text-[48px] leading-[1.04] font-bold tracking-[0.03em] text-on-scene [text-shadow:0_4px_28px_rgba(0,0,0,0.42)] sm:text-[64px] md:text-hero">
-              {site.name}
-            </h1>
-            <p className="mt-4 mb-0 max-w-[30em] animate-mist-in text-[16px] leading-[1.75] text-on-scene-muted [animation-delay:70ms] md:mt-5 md:text-[19px]">
+          <div className="max-w-[54rem]">
+            <h1 className="m-0 animate-mist-in text-hero text-on-scene [text-shadow:0_6px_32px_rgba(0,0,0,0.48)]">{site.name}</h1>
+            <p className="mt-4 mb-0 max-w-[32em] animate-mist-in text-[clamp(16px,1.3vw,30px)] leading-[1.68] text-on-scene-muted [animation-delay:70ms] md:mt-5">
               {site.tagline}
             </p>
             {showChannelStats ? <ChannelProse profile={data.profile} /> : null}
-            <nav aria-label="社交平台" className="mt-7 flex animate-mist-in flex-wrap items-center gap-x-6 gap-y-2 text-[14.5px] [animation-delay:200ms]">
+            <nav
+              aria-label="社交平台"
+              className="mt-7 flex animate-mist-in flex-wrap items-center gap-x-7 gap-y-2 text-[clamp(14.5px,0.95vw,21px)] [animation-delay:200ms] min-[120rem]:mt-9 min-[120rem]:gap-x-9"
+            >
               {bili ? (
                 <ExternalLink
                   link={bili}
                   className="focus-ring group relative inline-flex min-h-11 items-center gap-1 rounded-xs py-1 text-on-scene transition-opacity duration-(--dur-quick) hover:opacity-100 md:min-h-0"
                 >
                   <span>{bili.label}</span>
-                  <ArrowUpRight aria-hidden className="size-3.5 text-sky-text transition-transform duration-(--dur-quick) group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                  <ArrowUpRight aria-hidden className="size-[0.95em] text-sky-text transition-transform duration-(--dur-quick) group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                   <span aria-hidden className="absolute inset-x-0 bottom-0 h-[1.5px] bg-sky/90 transition-colors duration-(--dur-quick) group-hover:bg-sky" />
                 </ExternalLink>
               ) : null}
@@ -140,16 +189,16 @@ export function HomePage({ data }: { data: VideosFile }) {
                 <ExternalLink
                   key={link.id}
                   link={link}
-                  className="focus-ring group relative inline-flex min-h-11 items-center gap-1 rounded-xs py-1 text-on-scene/88 transition-colors duration-(--dur-quick) hover:text-on-scene md:min-h-0"
+                  className="focus-ring group relative inline-flex min-h-11 items-center gap-1 rounded-xs py-1 text-on-scene/86 transition-colors duration-(--dur-quick) hover:text-on-scene md:min-h-0"
                 >
                   <span>{link.label}</span>
                   <ArrowUpRight
                     aria-hidden
-                    className="size-3.5 opacity-65 transition-[transform,opacity] duration-(--dur-quick) group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:opacity-100"
+                    className="size-[0.95em] opacity-65 transition-[transform,opacity] duration-(--dur-quick) group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:opacity-100"
                   />
                   <span
                     aria-hidden
-                    className="absolute inset-x-0 bottom-0 h-px bg-[rgba(255,255,255,0.26)] transition-colors duration-(--dur-quick) group-hover:bg-sky"
+                    className="absolute inset-x-0 bottom-0 h-px bg-[rgba(255,255,255,0.26)] transition-colors duration-(--dur-quick) group-hover:bg-on-scene"
                   />
                 </ExternalLink>
               ))}
@@ -173,13 +222,13 @@ export function HomePage({ data }: { data: VideosFile }) {
           onClick={scrollToTools}
           aria-label="向下查看小工具"
           className={cn(
-            "focus-ring group absolute bottom-4 left-1/2 z-10 flex min-h-11 min-w-11 -translate-x-1/2 cursor-pointer flex-col items-center justify-center rounded-full text-on-scene/70 [filter:drop-shadow(0_2px_10px_rgba(0,0,0,0.55))] transition-[opacity,color,transform] duration-(--dur-gentle) ease-out hover:text-on-scene md:bottom-6",
+            "focus-ring group absolute bottom-4 left-1/2 z-10 flex min-h-11 min-w-11 -translate-x-1/2 cursor-pointer flex-col items-center justify-center rounded-full text-on-scene/70 [filter:drop-shadow(0_2px_10px_rgba(0,0,0,0.55))] transition-[opacity,color,transform] duration-(--dur-gentle) ease-out hover:text-on-scene md:bottom-7",
             cueHidden && "pointer-events-none translate-y-2.5 opacity-0",
           )}
         >
           <span
             aria-hidden
-            className="h-5.5 w-px origin-top bg-gradient-to-b from-transparent to-current animate-[cue-stem_2.6s_ease-in-out_infinite]"
+            className="h-6 w-px origin-top bg-gradient-to-b from-transparent to-current animate-[cue-stem_2.6s_ease-in-out_infinite]"
           />
           <ChevronDown
             aria-hidden
@@ -194,7 +243,7 @@ export function HomePage({ data }: { data: VideosFile }) {
           <section className="pt-20 md:pt-28">
             <div className="mb-5 flex flex-wrap items-baseline gap-x-4 gap-y-1 md:mb-8">
               <h2 className="m-0 text-title-2 md:text-title-1">最近的视频</h2>
-              <Link to="/works/" viewTransition className="focus-ring ml-auto inline-flex items-center gap-1.5 rounded-xs text-ui text-sky-text max-md:min-h-11">
+              <Link to="/works/" prefetch="render" className="focus-ring ml-auto inline-flex items-center gap-1.5 rounded-xs text-ui text-sky-text max-md:min-h-11">
                 全部视频
                 <ArrowRight aria-hidden className="size-4" />
               </Link>
@@ -218,27 +267,31 @@ export function HomePage({ data }: { data: VideosFile }) {
         </div>
       ) : null}
 
-      {/* 第二幕：相对全屏的小工具情绪网格展区 */}
+      {/* 第二幕：纯黑灰白全屏小工具情绪网格展区 */}
       <section
         id="tools"
-        className="relative flex min-h-[calc(100svh-116px)] flex-col justify-center bg-[radial-gradient(60%_38%_at_50%_0%,rgba(6,182,255,0.045),transparent_72%)] pt-20 pb-8 md:pt-24 md:pb-10"
+        className="relative flex min-h-[calc(100svh-116px)] flex-col justify-center bg-[radial-gradient(58%_36%_at_50%_0%,rgba(255,255,255,0.03),transparent_72%)] pt-20 pb-8 md:pt-24 md:pb-10"
       >
         <div className="wrap">
-          <div className="mb-8 flex flex-wrap items-end justify-between gap-x-6 gap-y-3 md:mb-10">
+          <div
+            ref={toolsHeadRef}
+            data-reveal={toolsHeadReveal}
+            className={cn("mb-8 flex flex-wrap items-end justify-between gap-x-6 gap-y-3 md:mb-12", toolsHeadReveal && "reveal-item")}
+          >
             <div>
               <h2 className="m-0 text-title-2 tracking-[0.01em] md:text-title-1">趁手的小工具</h2>
-              <p className="mt-2 mb-0 text-ui font-normal text-ink-muted">打开就能用，多数只在你的浏览器里本地处理，不上传文件。</p>
+              <p className="mt-2.5 mb-0 text-[clamp(14px,0.9vw,20px)] font-normal text-ink-muted">打开就能用，多数只在你的浏览器里本地处理，不上传文件。</p>
             </div>
             <Link
               to="/tools/"
-              viewTransition
-              className="focus-ring group inline-flex items-center gap-1.5 rounded-xs text-ui text-ink-muted transition-colors duration-(--dur-quick) hover:text-sky-text max-md:min-h-11"
+              prefetch="render"
+              className="focus-ring group inline-flex items-center gap-1.5 rounded-xs text-[clamp(14px,0.88vw,19px)] text-ink-muted transition-colors duration-(--dur-quick) hover:text-ink max-md:min-h-11"
             >
               <span>全部工具</span>
-              <ArrowRight aria-hidden className="size-4 transition-transform duration-(--dur-quick) group-hover:translate-x-0.5" />
+              <ArrowRight aria-hidden className="size-[1em] transition-transform duration-(--dur-quick) group-hover:translate-x-0.5" />
             </Link>
           </div>
-          <ToolGrid />
+          <ToolGrid scrollReveal />
         </div>
       </section>
     </>

@@ -8,6 +8,8 @@ import { ExternalLink } from "~/shell/links";
 import { prefersReducedMotion } from "~/shell/media";
 import { cn } from "~/ui/lib/utils";
 import { MistPanel } from "~/ui/mist-panel";
+import { SocialIcon } from "~/ui/social-icon";
+import { Wordmark } from "~/ui/wordmark";
 import { sceneUrl } from "./scene";
 import { ToolGrid } from "./ToolGrid";
 import { VideoItem } from "./VideoItem";
@@ -18,27 +20,27 @@ function ChannelProse({ profile }: { profile: VideosFile["profile"] }) {
   if (profile.followers !== null) {
     parts.push(
       <span key="followers">
-        在哔哩哔哩有 <b className="font-num font-medium text-on-scene tabular-nums">{formatCount(profile.followers)}</b> 朋友关注
+        在哔哩哔哩有 <b className="font-num font-bold text-on-scene tabular-nums">{formatCount(profile.followers)}</b> 朋友关注
       </span>,
     );
   }
   if (profile.totalViews !== null) {
     parts.push(
       <span key="views">
-        视频累计播放 <b className="font-num font-medium text-on-scene tabular-nums">{formatCount(profile.totalViews)}</b> 次
+        视频累计播放 <b className="font-num font-bold text-on-scene tabular-nums">{formatCount(profile.totalViews)}</b> 次
       </span>,
     );
   }
   if (profile.likes !== null) {
     parts.push(
       <span key="likes">
-        获赞 <b className="font-num font-medium text-on-scene tabular-nums">{formatCount(profile.likes)}</b>
+        获赞 <b className="font-num font-bold text-on-scene tabular-nums">{formatCount(profile.likes)}</b>
       </span>,
     );
   }
   if (!parts.length) return null;
   return (
-    <p className="mt-3 mb-0 animate-mist-in text-[clamp(14px,0.92vw,21px)] leading-[1.7] font-normal text-on-scene-faint [animation-delay:140ms] min-[120rem]:mt-4">
+    <p className="mt-[clamp(10px,0.85vw,22px)] mb-0 animate-mist-in text-[clamp(15px,1.18vw,30px)] leading-[1.68] font-medium text-on-scene/74 [animation-delay:140ms]">
       {parts.map((part, i) => (
         <span key={i}>
           {i > 0 ? "，" : null}
@@ -52,7 +54,6 @@ function ChannelProse({ profile }: { profile: VideosFile["profile"] }) {
 
 /**
  * 首屏背景照片：配合路由级 preload 提前拉取，在纯黑灰过渡底色上从柔和模糊平滑清晰浮现，避免图片解码后突然蹦出。
- * 不用逐帧 JS 改 transform，避免在 4K 高刷屏上和原生滚动打架导致掉帧。
  */
 function HeroBackdrop() {
   const imgRef = useRef<HTMLImageElement>(null);
@@ -150,8 +151,8 @@ export function HomePage({ data }: { data: VideosFile }) {
 
   return (
     <>
-      {/* 第一幕：100% 全屏封面，16:9 靠左舒展排版 */}
-      <section className="relative isolate flex min-h-svh flex-col justify-end overflow-hidden pt-28 pb-20 text-on-scene md:pb-[clamp(76px,9vh,132px)]">
+      {/* 第一幕：100% 全屏封面，16:9 靠左舒展排版 + 演示创黑 FLY 矢量字标 */}
+      <section className="relative isolate flex min-h-svh flex-col justify-end overflow-hidden pt-28 pb-20 text-on-scene md:pb-[clamp(78px,9vh,136px)]">
         <HeroBackdrop />
         {/* 纯黑中性渐变遮罩，无绿偏，底部无缝溶入 #090909 */}
         <div
@@ -165,40 +166,40 @@ export function HomePage({ data }: { data: VideosFile }) {
             feature && "min-[68.75rem]:grid-cols-[minmax(0,1.12fr)_minmax(0,1fr)] min-[68.75rem]:gap-16",
           )}
         >
-          <div className="max-w-[54rem]">
-            <h1 className="m-0 animate-mist-in text-hero text-on-scene [text-shadow:0_6px_32px_rgba(0,0,0,0.48)]">{site.name}</h1>
-            <p className="mt-4 mb-0 max-w-[32em] animate-mist-in text-[clamp(16px,1.3vw,30px)] leading-[1.68] text-on-scene-muted [animation-delay:70ms] md:mt-5">
+          <div className="max-w-[min(92rem,78vw)]">
+            <h1 className="m-0 animate-mist-in text-on-scene">
+              <span className="sr-only">{site.name}</span>
+              <Wordmark className="h-[clamp(52px,5.3vw,176px)] w-auto [filter:drop-shadow(0_8px_32px_rgba(0,0,0,0.52))]" />
+            </h1>
+            <p className="mt-[clamp(18px,1.45vw,38px)] mb-0 max-w-[34em] animate-mist-in text-[clamp(20px,1.62vw,44px)] leading-[1.52] font-semibold tracking-[0.015em] text-on-scene/95 [animation-delay:70ms]">
               {site.tagline}
             </p>
             {showChannelStats ? <ChannelProse profile={data.profile} /> : null}
             <nav
               aria-label="社交平台"
-              className="mt-7 flex animate-mist-in flex-wrap items-center gap-x-7 gap-y-2 text-[clamp(14.5px,0.95vw,21px)] [animation-delay:200ms] min-[120rem]:mt-9 min-[120rem]:gap-x-9"
+              className="mt-[clamp(28px,2.2vw,54px)] flex animate-mist-in flex-wrap items-center gap-[clamp(10px,0.85vw,20px)] [animation-delay:200ms]"
             >
               {bili ? (
                 <ExternalLink
                   link={bili}
-                  className="focus-ring group relative inline-flex min-h-11 items-center gap-1 rounded-xs py-1 text-on-scene transition-opacity duration-(--dur-quick) hover:opacity-100 md:min-h-0"
+                  className="focus-ring press group inline-flex h-[clamp(44px,2.95vw,74px)] items-center gap-[0.55em] rounded-lg border border-[rgba(255,255,255,0.28)] bg-[rgba(255,255,255,0.13)] px-[clamp(16px,1.35vw,34px)] text-[clamp(15px,1.08vw,27px)] font-medium tracking-[0.01em] text-on-scene shadow-inner-light backdrop-blur-md transition-[background-color,border-color,transform] duration-(--dur-quick) hover:border-[rgba(255,255,255,0.5)] hover:bg-[rgba(255,255,255,0.21)]"
                 >
+                  <SocialIcon id={bili.id} className="opacity-95" />
                   <span>{bili.label}</span>
-                  <ArrowUpRight aria-hidden className="size-[0.95em] text-sky-text transition-transform duration-(--dur-quick) group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-                  <span aria-hidden className="absolute inset-x-0 bottom-0 h-[1.5px] bg-sky/90 transition-colors duration-(--dur-quick) group-hover:bg-sky" />
+                  <ArrowUpRight aria-hidden className="size-[0.9em] opacity-75 transition-[transform,opacity] duration-(--dur-quick) group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:opacity-100" />
                 </ExternalLink>
               ) : null}
               {others.map((link) => (
                 <ExternalLink
                   key={link.id}
                   link={link}
-                  className="focus-ring group relative inline-flex min-h-11 items-center gap-1 rounded-xs py-1 text-on-scene/86 transition-colors duration-(--dur-quick) hover:text-on-scene md:min-h-0"
+                  className="focus-ring press group inline-flex h-[clamp(44px,2.95vw,74px)] items-center gap-[0.55em] rounded-lg border border-[rgba(255,255,255,0.15)] bg-[rgba(12,12,12,0.52)] px-[clamp(16px,1.35vw,34px)] text-[clamp(15px,1.08vw,27px)] font-medium tracking-[0.01em] text-on-scene/88 shadow-inner-light backdrop-blur-md transition-[background-color,border-color,color,transform] duration-(--dur-quick) hover:border-[rgba(255,255,255,0.34)] hover:bg-[rgba(255,255,255,0.11)] hover:text-on-scene"
                 >
+                  <SocialIcon id={link.id} className="opacity-85 transition-opacity duration-(--dur-quick) group-hover:opacity-100" />
                   <span>{link.label}</span>
                   <ArrowUpRight
                     aria-hidden
-                    className="size-[0.95em] opacity-65 transition-[transform,opacity] duration-(--dur-quick) group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:opacity-100"
-                  />
-                  <span
-                    aria-hidden
-                    className="absolute inset-x-0 bottom-0 h-px bg-[rgba(255,255,255,0.26)] transition-colors duration-(--dur-quick) group-hover:bg-on-scene"
+                    className="size-[0.9em] opacity-55 transition-[transform,opacity] duration-(--dur-quick) group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:opacity-100"
                   />
                 </ExternalLink>
               ))}

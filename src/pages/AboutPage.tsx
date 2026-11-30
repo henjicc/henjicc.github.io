@@ -2,6 +2,7 @@ import { ArrowUpRight } from "lucide-react";
 import type { VideosFile } from "~/content/schema";
 import { showChannelStats, site } from "~/content/site";
 import { ExternalLink } from "~/shell/links";
+import { SocialIcon } from "~/ui/social-icon";
 import { ChannelStats } from "./ChannelStats";
 import { PageTop } from "./PageTop";
 
@@ -11,33 +12,33 @@ export function AboutPage({ profile }: { profile: VideosFile["profile"] }) {
   return (
     <div className="wrap pb-8">
       <PageTop title="关于" />
-      <div className="grid max-w-[38em] animate-mist-in gap-10 [animation-delay:40ms]">
-        <p className="m-0 text-body-lg text-ink">
+      <div className="grid max-w-[42em] animate-mist-in gap-10 [animation-delay:40ms]">
+        <p className="m-0 text-body-lg font-medium text-ink">
           {site.name}，{site.tagline}
         </p>
         {showChannelStats ? <ChannelStats profile={profile} /> : null}
         <section className="grid gap-4">
           <h2 className="m-0 text-title-3">关注我</h2>
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[15px]">
+          <div className="flex flex-wrap items-center gap-3">
             {bili ? (
               <ExternalLink
                 link={bili}
-                className="focus-ring group relative inline-flex min-h-11 items-center gap-1 rounded-xs py-1 text-ink transition-colors duration-(--dur-quick) hover:text-sky-text"
+                className="focus-ring press group inline-flex h-11 items-center gap-2 rounded-md border border-line-strong bg-surface-raised px-4 text-ui font-medium text-ink transition-colors duration-(--dur-quick) hover:border-ink/45"
               >
+                <SocialIcon id={bili.id} />
                 <span>{bili.label}</span>
-                <ArrowUpRight aria-hidden className="size-4 text-sky-text transition-transform duration-(--dur-quick) group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-                <span aria-hidden className="absolute inset-x-0 bottom-1 h-[1.5px] bg-sky" />
+                <ArrowUpRight aria-hidden className="size-4 opacity-70 transition-transform duration-(--dur-quick) group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
               </ExternalLink>
             ) : null}
             {others.map((link) => (
               <ExternalLink
                 key={link.id}
                 link={link}
-                className="focus-ring group relative inline-flex min-h-11 items-center gap-1 rounded-xs py-1 text-ink-muted transition-colors duration-(--dur-quick) hover:text-ink"
+                className="focus-ring press group inline-flex h-11 items-center gap-2 rounded-md border border-line bg-surface px-4 text-ui font-medium text-ink-muted transition-colors duration-(--dur-quick) hover:border-line-strong hover:text-ink"
               >
+                <SocialIcon id={link.id} />
                 <span>{link.label}</span>
-                <ArrowUpRight aria-hidden className="size-3.5 opacity-65 transition-transform duration-(--dur-quick) group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-                <span aria-hidden className="absolute inset-x-0 bottom-1 h-px bg-line-strong transition-colors duration-(--dur-quick) group-hover:bg-sky" />
+                <ArrowUpRight aria-hidden className="size-3.5 opacity-60 transition-transform duration-(--dur-quick) group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
               </ExternalLink>
             ))}
           </div>

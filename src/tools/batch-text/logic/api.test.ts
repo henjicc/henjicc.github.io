@@ -1,5 +1,18 @@
 import { describe, expect, it, vi } from "vitest";
-import { ApiError, checkBaseUrl, combineSignals, describeError, isValidApiKey, normalizeBaseUrl, redactKey, requestChat, testConnection, TimeoutError } from "./api";
+import {
+  ApiError,
+  checkBaseUrl,
+  combineSignals,
+  describeError,
+  fetchModels,
+  isValidApiKey,
+  normalizeBaseUrl,
+  redactKey,
+  requestChat,
+  requestChatWithMeta,
+  testConnection,
+  TimeoutError,
+} from "./api";
 
 const config = { baseUrl: "https://llm.example.test/v1/", model: " demo-model " };
 
@@ -161,13 +174,45 @@ describe("combineSignals 的转发实现", () => {
   });
 });
 
-describe("testConnection", () => {
-  it("GET /models，2xx 算通", async () => {
-    const fetchFn = vi.fn<typeof fetch>(async () => json({ data: [] }));
+describe("testConnection & fetchModels", () => {
+  it("GET /models，2xx 算通并解析标准模型清单与元信息", async () => {
+    const fetchFn = vi.fn<typeof fetch>(async () =>
+      json({
+        data: [
+          { id: "gpt-4o-mini", owned_by: "openai", created: 1715000000, context_length: 128000 },
+          { id: "deepseek-chat", owned_by: "deepseek", context_window: 65536 },
+          { id: "deepseek-chat", owned_by: "dup" },
+        ],
+      }),
+    );
     await testConnection(fetchFn, { baseUrl: "https://llm.example.test/v1" }, "k");
     expect(fetchFn.mock.calls[0]![0]).toBe("https://llm.example.test/v1/models");
+
+    const { models, latencyMs } = await fetchModels(fetchFn, { baseUrl: "https://llm.example.test/v1" }, "k");
+    expect(latencyMs).toBeGreaterThanOrEqual(1);
+    expect(models).toEqual([
+      { id: "deepseek-chat", ownedBy: "deepseek", contextLength: 65536 },
+      { id: "gpt-4o-mini", ownedBy: "openai", created: 1715000000, contextLength: 128000 },
+    ]);
+
     fetchFn.mockResolvedValueOnce(new Response("", { status: 500 }));
     await expect(testConnection(fetchFn, { baseUrl: "https://llm.example.test/v1" }, "k")).rejects.toBeInstanceOf(ApiError);
+  });
+
+  it("requestChatWithMeta 解析 usage 且 maxTokens=0 时省略 max_tokens", async () => {
+    const fetchFn = vi.fn<typeof fetch>(async () =>
+      json({
+        model: "demo-model-01",
+        choices: [{ message: { content: "完成" } }],
+        usage: { prompt_tokens: 12, completion_tokens: 8, total_tokens: 20 },
+      }),
+    );
+    const out = await requestChatWithMeta(fetchFn, config, "k", [{ role: "user", content: "hi" }], { temperature: 0.2, maxTokens: 0 });
+    expect(out.content).toBe("完成");
+    expect(out.usage).toMatchObject({ model: "demo-model-01", promptTokens: 12, completionTokens: 8, totalTokens: 20 });
+    const sent = JSON.parse(fetchFn.mock.calls[0]![1]?.body as string) as Record<string, unknown>;
+    expect(sent.temperature).toBe(0.2);
+    expect("max_tokens" in sent).toBe(false);
   });
 });
 

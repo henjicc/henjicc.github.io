@@ -278,7 +278,6 @@ test("手机上软键盘弹出时，贴底的对话框跟着可见区域上移�
   await page.getByRole("tab", { name: "AI 处理" }).click();
   await page.getByRole("button", { name: "管理接口" }).click();
   const dialog = page.getByRole("dialog", { name: "接口配置" });
-  await dialog.getByRole("button", { name: "编辑 默认配置" }).click();
   const field = dialog.getByLabel("模型", { exact: true });
   await field.focus();
   const size = page.viewportSize()!;

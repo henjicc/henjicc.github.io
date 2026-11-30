@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { persist, type PersistStorage, type StorageValue } from "zustand/middleware";
 import { localKey, platform } from "~/platform";
 import { toolStorage } from "~/shell/tool/persist";
-import type { ApiConfig } from "./logic/api";
+import { DEFAULT_MAX_TOKENS, DEFAULT_TEMPERATURE, type ApiConfig } from "./logic/api";
 import type { ExportFormat } from "./logic/files";
 import type { PromptTemplate } from "./logic/prompt";
 import { stopProcessing, type QueueItem } from "./logic/queue";
@@ -32,6 +32,11 @@ type Settings = {
   exportFormat: ExportFormat;
   exportSuffix: string;
   preCleanBeforeAi: boolean;
+  /** 支持在左侧栏直接输入提示词，不强制必须进弹窗建模板。 */
+  promptDraftSystem: string;
+  promptDraftUser: string;
+  temperature: number;
+  maxTokens: number;
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -40,12 +45,16 @@ export const DEFAULT_SETTINGS: Settings = {
   exportFormat: "txt",
   exportSuffix: "_processed",
   preCleanBeforeAi: false,
+  promptDraftSystem: DEFAULT_TEMPLATE.systemPrompt,
+  promptDraftUser: DEFAULT_TEMPLATE.userPrompt,
+  temperature: DEFAULT_TEMPERATURE,
+  maxTokens: DEFAULT_MAX_TOKENS,
 };
 
 export const useSettings = create<Settings>()(
   persist(() => ({ ...DEFAULT_SETTINGS }), {
     name: "settings",
-    version: 2,
+    version: 3,
     storage: toolStorage<Settings>(meta.id, "settings"),
     merge: (persisted, current) => {
       const p = (persisted ?? {}) as Partial<Settings>;
@@ -56,6 +65,10 @@ export const useSettings = create<Settings>()(
         exportFormat: p.exportFormat === "keep" || p.exportFormat === "txt" || p.exportFormat === "md" ? p.exportFormat : current.exportFormat,
         exportSuffix: typeof p.exportSuffix === "string" ? p.exportSuffix : current.exportSuffix,
         preCleanBeforeAi: typeof p.preCleanBeforeAi === "boolean" ? p.preCleanBeforeAi : current.preCleanBeforeAi,
+        promptDraftSystem: typeof p.promptDraftSystem === "string" ? p.promptDraftSystem : current.promptDraftSystem,
+        promptDraftUser: typeof p.promptDraftUser === "string" ? p.promptDraftUser : current.promptDraftUser,
+        temperature: typeof p.temperature === "number" && Number.isFinite(p.temperature) ? Math.min(2, Math.max(0, p.temperature)) : current.temperature,
+        maxTokens: typeof p.maxTokens === "number" && Number.isFinite(p.maxTokens) ? Math.min(32000, Math.max(0, p.maxTokens)) : current.maxTokens,
       };
     },
   }),

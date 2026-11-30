@@ -27,13 +27,10 @@ export function Controls({
   configs,
   templates,
   config,
-  template,
   apiKey,
   endpointProblem,
-  testing,
   onOpenConfig,
   onOpenTemplate,
-  onTestConnection,
   onSendToAi,
   onExportAllZip,
   onCopyMerged,
@@ -47,13 +44,10 @@ export function Controls({
   configs: readonly ApiConfig[];
   templates: readonly PromptTemplate[];
   config: ApiConfig | undefined;
-  template: PromptTemplate | undefined;
   apiKey: string;
   endpointProblem: EndpointProblem | null;
-  testing: boolean;
   onOpenConfig: () => void;
   onOpenTemplate: () => void;
-  onTestConnection: () => void;
   onSendToAi: () => void;
   onExportAllZip: () => void;
   onCopyMerged: () => void;
@@ -138,13 +132,10 @@ export function Controls({
             configs={configs}
             templates={templates}
             config={config}
-            template={template}
             apiKey={apiKey}
             endpointProblem={endpointProblem}
-            testing={testing}
             onOpenConfig={onOpenConfig}
             onOpenTemplate={onOpenTemplate}
-            onTestConnection={onTestConnection}
           />
         ) : (
           <ExportPanel

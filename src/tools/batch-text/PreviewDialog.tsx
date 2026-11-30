@@ -66,6 +66,12 @@ export function PreviewDialog({
               { value: "markdown", label: "Markdown" },
             ]}
           />
+          {hasResult && item?.usage ? (
+            <span className="ml-auto self-center font-num text-micro text-ink-faint tabular-nums">
+              {item.usage.totalTokens ? `${item.usage.totalTokens} tokens · ` : ""}
+              {(item.usage.durationMs / 1000).toFixed(1)}s
+            </span>
+          ) : null}
         </div>
         <div ref={body} className="min-h-40 overflow-auto rounded-md bg-surface-sunken p-4">
           {view === "markdown" ? (

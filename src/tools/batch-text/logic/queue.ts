@@ -1,4 +1,4 @@
-import { checkBaseUrl, ENDPOINT_MESSAGES, INVALID_KEY_MESSAGE, isValidApiKey, type ApiConfig } from "./api";
+import { checkBaseUrl, ENDPOINT_MESSAGES, INVALID_KEY_MESSAGE, isLoopbackUrl, isValidApiKey, type ApiConfig, type ChatUsage } from "./api";
 import type { PromptTemplate } from "./prompt";
 
 export type ItemStatus = "pending" | "processing" | "completed" | "error";
@@ -10,6 +10,7 @@ export type QueueItem = {
   content: string;
   status: ItemStatus;
   result?: string;
+  usage?: ChatUsage;
   error?: string;
 };
 
@@ -50,7 +51,11 @@ export function missingRequirements(input: {
     if (!input.config.model.trim()) missing.push("模型名还没填");
   }
   const key = input.apiKey.trim();
-  if (!key) missing.push("还没填写接口密钥");
-  else if (!isValidApiKey(key)) missing.push(INVALID_KEY_MESSAGE);
+  const localLoopback = input.config ? isLoopbackUrl(input.config.baseUrl) : false;
+  if (!key) {
+    if (!localLoopback) missing.push("还没填写接口密钥");
+  } else if (!isValidApiKey(key)) {
+    missing.push(INVALID_KEY_MESSAGE);
+  }
   return missing;
 }

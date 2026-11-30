@@ -7,7 +7,7 @@ import { Button } from "~/ui/button";
 import { toast } from "~/ui/sonner";
 import { ConfigDialog } from "./ConfigDialog";
 import { Controls, type BatchTab } from "./Controls";
-import { checkBaseUrl, describeError, ENDPOINT_MESSAGES, INVALID_KEY_MESSAGE, isAbort, isValidApiKey, requestChat, testConnection } from "./logic/api";
+import { checkBaseUrl, describeError, isAbort, requestChatWithMeta } from "./logic/api";
 import { ACCEPTED_TEXT_ACCEPT, isAcceptedTextFile, MAX_FILE_BYTES, resultFileName, timestamp } from "./logic/files";
 import { runPool } from "./logic/pool";
 import { buildMessages } from "./logic/prompt";
@@ -55,13 +55,11 @@ export default function BatchText() {
   const [previewId, setPreviewId] = useState<string | null>(null);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [dragOver, setDragOver] = useState(false);
-  const [testing, setTesting] = useState(false);
 
   const controller = useRef<AbortController | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
 
   const config = configs.find((c) => c.id === activeConfigId);
-  const template = templates.find((t) => t.id === activeTemplateId);
   const apiKey = (config && keys[config.id]) ?? "";
   const counts = useMemo(() => countByStatus(items), [items]);
   const completed = items.filter((i) => i.status === "completed");
@@ -159,9 +157,17 @@ export default function BatchText() {
   }
 
   async function startAi() {
-    const missing = missingRequirements({ items, config, apiKey, template, secureContext: secureContext() });
-    if (missing.length || !config || !template) {
-      toast.warning("还不能开始", { description: missing.join("；") });
+    const s = useSettings.getState();
+    const activePrompt = s.promptDraftUser.trim()
+      ? { id: activeTemplateId || "draft", name: "当前提示词", systemPrompt: s.promptDraftSystem, userPrompt: s.promptDraftUser }
+      : undefined;
+    const missing = missingRequirements({ items, config, apiKey, template: activePrompt, secureContext: secureContext() });
+    if (missing.length || !config || !activePrompt) {
+      const needsConfig = missing.some((m) => m.includes("密钥") || m.includes("模型") || m.includes("接口"));
+      toast.warning("还不能开始", {
+        description: missing.join("；"),
+        ...(needsConfig ? { action: { label: "去配置", onClick: () => setConfigOpen(true) } } : {}),
+      });
       return;
     }
     const key = apiKey.trim();
@@ -169,7 +175,8 @@ export default function BatchText() {
     controller.current = ac;
     const ids = items.filter((i) => i.status === "pending").map((i) => i.id);
     const currentSteps = useLocalRules.getState().steps;
-    const cleanFirst = useSettings.getState().preCleanBeforeAi;
+    const cleanFirst = s.preCleanBeforeAi;
+    const { temperature, maxTokens } = s;
     useSession.setState({ running: true, runIds: ids });
 
     await runPool(
@@ -177,11 +184,15 @@ export default function BatchText() {
       async (id, signal) => {
         const item = useSession.getState().items.find((i) => i.id === id);
         if (!item || item.status !== "pending") return;
-        updateItem(id, { status: "processing", error: undefined });
+        updateItem(id, { status: "processing", error: undefined, usage: undefined });
         try {
           const payload = cleanFirst ? runPipeline(item.content, currentSteps).output : item.content;
-          const result = await requestChat(fetch, config, key, buildMessages(template, payload), { signal });
-          if (!signal.aborted) updateItem(id, { status: "completed", result });
+          const { content, usage } = await requestChatWithMeta(fetch, config, key, buildMessages(activePrompt, payload), {
+            signal,
+            temperature,
+            maxTokens,
+          });
+          if (!signal.aborted) updateItem(id, { status: "completed", result: content, usage });
         } catch (e) {
           if (!signal.aborted && !isAbort(e)) updateItem(id, { status: "error", error: describeError(e, key) });
         }
@@ -204,32 +215,6 @@ export default function BatchText() {
     controller.current = null;
     resetRun();
     toast("已停止，没处理完的放回了待处理");
-  }
-
-  async function checkConnection() {
-    if (!config) return;
-    if (endpointProblem) {
-      toast.error(ENDPOINT_MESSAGES[endpointProblem]);
-      return;
-    }
-    const key = apiKey.trim();
-    if (!key) {
-      toast.error("先填写接口密钥");
-      return;
-    }
-    if (!isValidApiKey(key)) {
-      toast.error(INVALID_KEY_MESSAGE);
-      return;
-    }
-    setTesting(true);
-    try {
-      await testConnection(fetch, config, key);
-      toast.success("连接成功");
-    } catch (e) {
-      toast.error("连接失败", { description: describeError(e, key) });
-    } finally {
-      setTesting(false);
-    }
   }
 
   function handleSendToAi() {
@@ -340,6 +325,8 @@ export default function BatchText() {
       exportFormat: DEFAULT_SETTINGS.exportFormat,
       exportSuffix: DEFAULT_SETTINGS.exportSuffix,
       preCleanBeforeAi: DEFAULT_SETTINGS.preCleanBeforeAi,
+      temperature: DEFAULT_SETTINGS.temperature,
+      maxTokens: DEFAULT_SETTINGS.maxTokens,
     });
     if (!running) useSession.setState({ concurrency: 1 });
     toast("已恢复默认");
@@ -365,9 +352,7 @@ export default function BatchText() {
     tab === "ai"
       ? running
         ? `处理中 ${runDone}/${runIds.length} · 失败 ${counts.error}`
-        : !apiKey.trim()
-          ? "AI 模式 · 还没填写接口密钥"
-          : [config?.name, config?.model, template?.name, `${counts.pending} 个待处理`].filter(Boolean).join(" · ")
+        : [config?.name, config?.model || "未选模型", `${counts.pending} 个待处理`].filter(Boolean).join(" · ")
       : `本地规则 · ${steps.filter((s) => s.enabled).length} 条规则 · ${items.length} 份文本`;
 
   const primary =
@@ -416,13 +401,10 @@ export default function BatchText() {
             configs={configs}
             templates={templates}
             config={config}
-            template={template}
             apiKey={apiKey}
             endpointProblem={endpointProblem}
-            testing={testing}
             onOpenConfig={() => setConfigOpen(true)}
             onOpenTemplate={() => setTemplateOpen(true)}
-            onTestConnection={() => void checkConnection()}
             onSendToAi={handleSendToAi}
             onExportAllZip={() => void downloadLocalAll()}
             onCopyMerged={() => void copyMergedLocal()}

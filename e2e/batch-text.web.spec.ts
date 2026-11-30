@@ -50,6 +50,14 @@ async function openSettings(page: Page, tab: "local" | "ai" = "ai") {
   }
 }
 
+async function openConfigDialog(page: Page) {
+  await openSettings(page, "ai");
+  await page.getByRole("button", { name: "管理接口" }).click();
+  const dialog = page.getByRole("dialog", { name: "接口配置" });
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
 /** from：先打开这一页，再点站内链接进工具，留下一条站内历史。 */
 async function setUp(page: Page, { concurrency = 1, from = "" } = {}) {
   if (from) {
@@ -59,16 +67,12 @@ async function setUp(page: Page, { concurrency = 1, from = "" } = {}) {
   } else {
     await page.goto("/tools/batch-text/");
   }
-  await openSettings(page);
-  await page.getByRole("button", { name: "管理接口" }).click();
-  const dialog = page.getByRole("dialog", { name: "接口配置" });
-  await dialog.getByRole("button", { name: "编辑 默认配置" }).click();
+  const dialog = await openConfigDialog(page);
   await dialog.getByLabel("接口地址", { exact: true }).fill(BASE);
+  await dialog.getByLabel("接口密钥", { exact: true }).fill(KEY);
   await dialog.getByLabel("模型", { exact: true }).fill("demo-model");
-  await dialog.getByRole("button", { name: "保存" }).click();
   await dialog.getByRole("button", { name: "关闭" }).click();
   await expect(dialog).toBeHidden();
-  await page.getByLabel("接口密钥").fill(KEY);
   const slider = page.getByRole("slider", { name: "同时处理" });
   for (let i = 1; i < concurrency; i++) await slider.press("ArrowRight");
 }
@@ -131,33 +135,32 @@ test("选中结果后导出 ZIP", async ({ page }) => {
   expect(strFromU8(entries["示例1_processed.txt"]!)).toBe("改写后的虚构文字");
 });
 
-test("密钥只有打开“在此设备记住”才写进存储，清除后就没了", async ({ page }) => {
+test("密钥收进管理接口弹窗：只有打开“在此设备记住”才写进存储，清除后就没了", async ({ page }) => {
   await page.goto("/tools/batch-text/");
-  await openSettings(page);
-  await page.getByLabel("接口密钥").fill(KEY);
+  let dialog = await openConfigDialog(page);
+  await dialog.getByLabel("接口密钥", { exact: true }).fill(KEY);
   expect(await storedValues(page)).not.toContain(KEY);
 
-  await page.getByRole("switch", { name: "在此设备记住" }).click();
+  await dialog.getByRole("switch", { name: "在此设备记住" }).click();
   await expect.poll(() => storedValues(page)).toContain(KEY);
   await page.reload();
-  await openSettings(page);
-  await expect(page.getByLabel("接口密钥")).toHaveValue(KEY);
+  dialog = await openConfigDialog(page);
+  await expect(dialog.getByLabel("接口密钥", { exact: true })).toHaveValue(KEY);
 
-  await page.getByRole("button", { name: "清除已保存的密钥" }).click();
-  await expect(page.getByLabel("接口密钥")).toHaveValue("");
+  await dialog.getByRole("button", { name: "清除已保存的密钥" }).click();
+  await expect(dialog.getByLabel("接口密钥", { exact: true })).toHaveValue("");
   expect(await storedValues(page)).not.toContain(KEY);
   await page.reload();
-  await openSettings(page);
-  await expect(page.getByLabel("接口密钥")).toHaveValue("");
-  await expect(page.getByRole("switch", { name: "在此设备记住" })).not.toBeChecked();
+  dialog = await openConfigDialog(page);
+  await expect(dialog.getByLabel("接口密钥", { exact: true })).toHaveValue("");
+  await expect(dialog.getByRole("switch", { name: "在此设备记住" })).not.toBeChecked();
 });
 
 test("导出的配置文件默认不含密钥", async ({ page }) => {
   await page.goto("/tools/batch-text/");
-  await openSettings(page);
-  await page.getByLabel("接口密钥").fill(KEY);
-  await page.getByRole("button", { name: "管理接口" }).click();
-  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "导出" }).click()]);
+  const dialog = await openConfigDialog(page);
+  await dialog.getByLabel("接口密钥", { exact: true }).fill(KEY);
+  const [download] = await Promise.all([page.waitForEvent("download"), dialog.getByRole("button", { name: "导出" }).click()]);
   const text = await readFile((await download.path())!, "utf8");
   expect(text).toContain("默认配置");
   expect(text).not.toContain(KEY);
@@ -212,22 +215,60 @@ test("默认打开纯本地规则模式：支持正则替换、内置预设、�
   await expect(page.getByRole("list", { name: "文件" }).getByText("AI 模型 2026")).toBeVisible();
 });
 
-test("AI 模式下未填模型时不发请求并说明原因", async ({ page }) => {
-  const bodies = await mockLlm(page, (route) => reply(route, "好"));
+test("AI 模式下支持通过 /v1/models 拉取模型、直接手写提示词，未填模型时不发请求", async ({ page }) => {
+  const bodies: ChatBody[] = [];
+  await page.route(`${BASE}/**`, async (route) => {
+    if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: CORS });
+    if (route.request().url().endsWith("/models")) {
+      return route.fulfill({
+        status: 200,
+        headers: CORS,
+        contentType: "application/json",
+        body: JSON.stringify({
+          data: [
+            { id: "alpha-mini", owned_by: "demo", context_length: 128000 },
+            { id: "beta-pro", owned_by: "demo", context_length: 256000 },
+          ],
+        }),
+      });
+    }
+    const body = route.request().postDataJSON() as ChatBody;
+    bodies.push(body);
+    return route.fulfill({
+      status: 200,
+      headers: CORS,
+      contentType: "application/json",
+      body: JSON.stringify({ choices: [{ message: { content: "直输提示词结果" } }], usage: { total_tokens: 42 } }),
+    });
+  });
+
   await page.goto("/tools/batch-text/");
-  await openSettings(page, "ai");
-  // 只有一套配置、一个模板时不显示成可选的单选项
-  await expect(page.getByRole("radiogroup", { name: /接口配置|提示词模板/ })).toHaveCount(0);
-  await expect(page.getByRole("group", { name: "提示词模板" }).getByText("正在用")).toBeVisible();
-  await expect(page.getByRole("group", { name: "接口配置" }).getByText("正在用")).toBeVisible();
-  await expect(page.getByRole("group", { name: "接口配置" }).getByText("还没填模型")).toBeVisible();
+  const dialog = await openConfigDialog(page);
+  await dialog.getByLabel("接口地址", { exact: true }).fill(BASE);
+  await dialog.getByLabel("接口密钥", { exact: true }).fill(KEY);
+  await dialog.getByRole("button", { name: "关闭" }).click();
 
   // 默认不预填模型，开始前说清楚缺什么
-  await page.getByLabel("接口密钥").fill(KEY);
   await addFiles(page, ["一段虚构的文字。"]);
   await page.getByRole("button", { name: "开始处理" }).click();
   await expect(page.getByText(/模型名还没填/)).toBeVisible();
   expect(bodies).toHaveLength(0);
+
+  // 点击拉取模型，从 /models 获取列表并在左侧面板直接选模型 + 直接写提示词
+  const isMobile = (page.viewportSize()?.width ?? 1280) < 768;
+  if (isMobile) await openSettings(page, "ai");
+  await page.getByRole("button", { name: "拉取模型" }).click();
+  await expect(page.getByText(/已获取 2 个模型/)).toBeVisible();
+  await page.getByLabel("当前模型").selectOption("beta-pro");
+  await page.getByLabel("提示词内容").fill("提炼成一句话：{content}");
+  if (isMobile) await page.locator("button[aria-expanded='true']").filter({ hasText: "收起" }).click();
+
+  await page.getByRole("button", { name: "开始处理" }).click();
+  await expect(statusTags(page, "完成")).toHaveCount(1);
+  expect(bodies).toHaveLength(1);
+  expect(bodies[0]!.model).toBe("beta-pro");
+  expect(bodies[0]!.messages.at(-1)?.content).toBe("提炼成一句话：一段虚构的文字。");
+  await expect(page.getByRole("list", { name: "文件" }).getByText(/42 tokens/)).toBeVisible();
 });
 
 test("Markdown 预览不加载图片，不安全的链接按文字显示", async ({ page }) => {
@@ -331,7 +372,9 @@ test("密钥里有不能用的字符时开始前就说明，不发请求", async
   const bodies = await mockLlm(page, (route) => reply(route, "好"));
   await setUp(page);
   await addFiles(page, ["甲"]);
-  await page.getByLabel("接口密钥").fill("sk-复制多了");
+  const dialog = await openConfigDialog(page);
+  await dialog.getByLabel("接口密钥", { exact: true }).fill("sk-复制多了");
+  await dialog.getByRole("button", { name: "关闭" }).click();
   await page.getByRole("button", { name: "开始处理" }).click();
   await expect(page.getByText(/接口密钥里有空格、中文/)).toBeVisible();
   await expect(statusTags(page, "待处理")).toHaveCount(1);
@@ -340,22 +383,22 @@ test("密钥里有不能用的字符时开始前就说明，不发请求", async
 
 test("另一个标签页清除了保存的密钥，这边跟着关掉记住，不会再写回去", async ({ page, context }) => {
   await page.goto("/tools/batch-text/");
-  await openSettings(page);
-  await page.getByLabel("接口密钥").fill(KEY);
-  await page.getByRole("switch", { name: "在此设备记住" }).click();
+  const dialog = await openConfigDialog(page);
+  await dialog.getByLabel("接口密钥", { exact: true }).fill(KEY);
+  await dialog.getByRole("switch", { name: "在此设备记住" }).click();
   await expect.poll(() => storedValues(page)).toContain(KEY);
 
   const other = await context.newPage();
   await other.goto("/tools/batch-text/");
-  await openSettings(other);
-  await expect(other.getByLabel("接口密钥")).toHaveValue(KEY);
-  await other.getByRole("button", { name: "清除已保存的密钥" }).click();
+  const otherDialog = await openConfigDialog(other);
+  await expect(otherDialog.getByLabel("接口密钥", { exact: true })).toHaveValue(KEY);
+  await otherDialog.getByRole("button", { name: "清除已保存的密钥" }).click();
   await expect.poll(() => storedValues(other)).not.toContain(KEY);
 
-  await expect(page.getByRole("switch", { name: "在此设备记住" })).not.toBeChecked();
-  await expect(page.getByLabel("接口密钥")).toHaveValue("");
+  await expect(dialog.getByRole("switch", { name: "在此设备记住" })).not.toBeChecked();
+  await expect(dialog.getByLabel("接口密钥", { exact: true })).toHaveValue("");
   // 这边再改一次密钥也不会把旧密钥写回存储
-  await page.getByLabel("接口密钥").fill("sk-fictional-e2e-1111");
+  await dialog.getByLabel("接口密钥", { exact: true }).fill("sk-fictional-e2e-1111");
   await page.waitForTimeout(200);
   expect(await storedValues(page)).not.toContain("sk-fictional-e2e");
   await other.close();
@@ -365,23 +408,23 @@ test("这边只在内存里存密钥时，另一个标签页打开记住不会�
   const mine = "sk-fictional-e2e-mine";
   const theirs = "sk-fictional-e2e-theirs";
   await page.goto("/tools/batch-text/");
-  await openSettings(page);
-  await page.getByLabel("接口密钥").fill(mine);
+  const dialog = await openConfigDialog(page);
+  await dialog.getByLabel("接口密钥", { exact: true }).fill(mine);
 
   const other = await context.newPage();
   await other.goto("/tools/batch-text/");
-  await openSettings(other);
-  await other.getByLabel("接口密钥").fill(theirs);
-  await other.getByRole("switch", { name: "在此设备记住" }).click();
+  const otherDialog = await openConfigDialog(other);
+  await otherDialog.getByLabel("接口密钥", { exact: true }).fill(theirs);
+  await otherDialog.getByRole("switch", { name: "在此设备记住" }).click();
   await expect.poll(() => storedValues(other)).toContain(theirs);
   // 那边又改一次，确保这边已经收到过 storage 事件
-  await other.getByLabel("接口密钥").fill(`${theirs}2`);
+  await otherDialog.getByLabel("接口密钥", { exact: true }).fill(`${theirs}2`);
   await expect.poll(() => storedValues(other)).toContain(`${theirs}2`);
 
-  await expect(page.getByLabel("接口密钥")).toHaveValue(mine);
-  await expect(page.getByRole("switch", { name: "在此设备记住" })).not.toBeChecked();
+  await expect(dialog.getByLabel("接口密钥", { exact: true })).toHaveValue(mine);
+  await expect(dialog.getByRole("switch", { name: "在此设备记住" })).not.toBeChecked();
   // 这边改自己内存里的密钥，不会把那边记住的删掉
-  await page.getByLabel("接口密钥").fill(`${mine}2`);
+  await dialog.getByLabel("接口密钥", { exact: true }).fill(`${mine}2`);
   await page.waitForTimeout(200);
   expect(await storedValues(page)).toContain(`${theirs}2`);
   expect(await storedValues(page)).not.toContain(mine);

@@ -39,7 +39,13 @@ export function TemplateDialog({ open, onOpenChange }: { open: boolean; onOpenCh
     useLibrary.setState((s) => ({
       templates: draft.id ? s.templates.map((t) => (t.id === draft.id ? template : t)) : [...s.templates, template],
     }));
-    if (!draft.id) useSettings.setState({ activeTemplateId: template.id });
+    if (!draft.id || activeId === template.id) {
+      useSettings.setState({
+        activeTemplateId: template.id,
+        promptDraftSystem: template.systemPrompt,
+        promptDraftUser: template.userPrompt,
+      });
+    }
     edit(null);
     toast.success(draft.id ? "已保存" : "已新建并切换到这个模板");
   }
@@ -95,7 +101,13 @@ export function TemplateDialog({ open, onOpenChange }: { open: boolean; onOpenCh
       noun="新建模板"
       entries={templates}
       activeId={activeId}
-      onSelect={(id) => useSettings.setState({ activeTemplateId: id })}
+      onSelect={(id) => {
+        const picked = templates.find((t) => t.id === id);
+        useSettings.setState({
+          activeTemplateId: id,
+          ...(picked ? { promptDraftSystem: picked.systemPrompt, promptDraftUser: picked.userPrompt } : {}),
+        });
+      }}
       describe={(t) => <span className="truncate">{t.userPrompt.slice(0, 400).replace(/\s+/g, " ")}</span>}
       onEdit={(t) => edit({ ...t })}
       onDelete={remove}

@@ -69,9 +69,17 @@ function AiItemRow({
         {item.status === "error" ? (
           <p className="m-0 text-ember [overflow-wrap:anywhere]">{item.error}</p>
         ) : done ? (
-          <button type="button" onClick={onOpen} className="focus-ring line-clamp-2 cursor-pointer rounded-xs border-0 bg-transparent p-0 text-left text-ink/90 hover:text-ink">
-            {previewText(item.result ?? "", 120) || "（空回复）"}
-          </button>
+          <div className="grid gap-1">
+            <button type="button" onClick={onOpen} className="focus-ring line-clamp-2 cursor-pointer rounded-xs border-0 bg-transparent p-0 text-left text-ink/90 hover:text-ink">
+              {previewText(item.result ?? "", 120) || "（空回复）"}
+            </button>
+            {item.usage ? (
+              <span className="font-num text-[11px] text-ink-faint tabular-nums">
+                {item.usage.totalTokens ? `${item.usage.totalTokens} tokens · ` : ""}
+                {(item.usage.durationMs / 1000).toFixed(1)}s
+              </span>
+            ) : null}
+          </div>
         ) : item.status === "processing" ? (
           <span className="text-ink-faint">正在生成结果…</span>
         ) : null}

@@ -535,6 +535,320 @@
   }
 }
 
+/* 首页工具卡微场景：默认静止，悬停时播放一段简短逼真的实机微演示（1.35s~1.45s 播完即定格） */
+@keyframes card-wm-drag {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+  }
+  22% {
+    transform: translate3d(-12px, -18px, 0) scale(1.06) rotate(-3deg);
+  }
+  62% {
+    transform: translate3d(-58px, -44px, 0) scale(1.16) rotate(-7deg);
+  }
+  84% {
+    transform: translate3d(-44px, -36px, 0) scale(1.08) rotate(-4deg);
+  }
+  100% {
+    transform: translate3d(-46px, -37px, 0) scale(1.1) rotate(-4deg);
+  }
+}
+@keyframes card-wm-box {
+  0% {
+    opacity: 0;
+  }
+  14%,
+  78% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes card-rp-roll {
+  0% {
+    opacity: 1;
+  }
+  99% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes card-rp-stage-kick {
+  0%,
+  30% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  38% {
+    transform: translate3d(-1.2px, 0.8px, 0) rotate(-0.3deg);
+  }
+  44% {
+    transform: translate3d(1.6px, -1.1px, 0) rotate(0.4deg);
+  }
+  50% {
+    transform: translate3d(-2.2px, 1.4px, 0) rotate(-0.5deg);
+  }
+  55% {
+    transform: translate3d(2.4px, -1.6px, 0) rotate(0.6deg);
+  }
+  59% {
+    transform: translate3d(-5.5px, 3.5px, 0) rotate(-1.3deg);
+  }
+  64% {
+    transform: translate3d(4.2px, -2.6px, 0) rotate(1deg);
+  }
+  70% {
+    transform: translate3d(-2.2px, 1.4px, 0) rotate(-0.45deg);
+  }
+  78%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+}
+@keyframes card-rp-winner {
+  0%,
+  53% {
+    opacity: 0;
+    transform: scale(0.84);
+    text-shadow: none;
+  }
+  58% {
+    opacity: 1;
+    transform: scale(1.22);
+    text-shadow:
+      0 0 22px rgba(255, 224, 130, 0.9),
+      0 0 42px rgba(31, 209, 255, 0.5);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(0.97);
+    text-shadow: 0 0 14px rgba(255, 232, 160, 0.45);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+    text-shadow: 0 0 10px rgba(255, 255, 255, 0.16);
+  }
+}
+@keyframes card-rp-streak {
+  0% {
+    opacity: 0;
+    transform: rotate(var(--ang)) translate3d(18px, 0, 0) scaleX(0.35);
+  }
+  20% {
+    opacity: 0.78;
+  }
+  56% {
+    opacity: 0.95;
+    transform: rotate(var(--ang)) translate3d(105px, 0, 0) scaleX(1.35);
+  }
+  62%,
+  100% {
+    opacity: 0;
+    transform: rotate(var(--ang)) translate3d(130px, 0, 0) scaleX(1.5);
+  }
+}
+@keyframes card-rp-confetti {
+  0%,
+  57% {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.2) rotate(0deg);
+  }
+  63% {
+    opacity: 1;
+    transform: translate3d(var(--tx), var(--ty), 0) scale(1.05) rotate(var(--rot));
+  }
+  100% {
+    opacity: 0.9;
+    transform: translate3d(calc(var(--tx) * 1.18), calc(var(--ty) + 18px), 0) scale(0.92) rotate(calc(var(--rot) * 1.45));
+  }
+}
+@keyframes card-bt-beam {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -12px, 0);
+  }
+  12% {
+    opacity: 0.9;
+  }
+  52% {
+    opacity: 0.85;
+    transform: translate3d(0, 92px, 0);
+  }
+  64%,
+  100% {
+    opacity: 0;
+    transform: translate3d(0, 108px, 0);
+  }
+}
+@keyframes card-bt-strike {
+  0%,
+  22% {
+    color: var(--ink-muted);
+    background-color: transparent;
+    text-decoration-color: transparent;
+    opacity: 0.9;
+  }
+  38%,
+  100% {
+    color: #fb7185;
+    background-color: rgba(251, 113, 133, 0.14);
+    text-decoration-color: #fb7185;
+    opacity: 0.62;
+  }
+}
+@keyframes card-bt-add {
+  0%,
+  44% {
+    opacity: 0;
+    transform: translate3d(-4px, 0, 0);
+  }
+  62%,
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+@keyframes card-bt-old-hide {
+  0%,
+  40% {
+    opacity: 1;
+  }
+  52%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes card-bt-badge {
+  0%,
+  55% {
+    opacity: 0;
+    transform: translate3d(0, 3px, 0);
+  }
+  72%,
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.card-wm-drag {
+  position: absolute;
+  right: 14px;
+  bottom: 12px;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 6px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: rgb(255 255 255 / 0.9);
+  text-shadow: 0 2px 10px rgb(0 0 0 / 0.68);
+}
+.card-wm-box {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  border-radius: 2px;
+  border: 1px solid color-mix(in srgb, var(--sky) 80%, transparent);
+  background: color-mix(in srgb, var(--sky) 10%, transparent);
+  opacity: 0;
+}
+.card-rp-word {
+  grid-area: 1 / 1;
+  font-size: 26px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: var(--ink);
+  -webkit-text-stroke: 0.02em currentColor;
+  paint-order: stroke fill;
+}
+.card-rp-streak {
+  pointer-events: none;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 40px;
+  height: 1.5px;
+  transform-origin: left;
+  border-radius: 9999px;
+  opacity: 0;
+}
+.card-rp-confetti {
+  pointer-events: none;
+  position: absolute;
+  border-radius: 1px;
+  opacity: 0;
+}
+.card-bt-beam {
+  pointer-events: none;
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--sky), transparent);
+  box-shadow: 0 0 12px rgb(6 182 255 / 0.85);
+  opacity: 0;
+}
+
+.group:hover .card-wm-drag {
+  animation: card-wm-drag 1.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.group:hover .card-wm-box {
+  animation: card-wm-box 1.35s ease-out forwards;
+}
+.group:hover .card-rp-stage {
+  animation: card-rp-stage-kick 1.45s linear forwards;
+}
+.group:hover .card-rp-idle {
+  opacity: 0;
+  transition: opacity 60ms linear;
+}
+.group:hover .card-rp-roll-1 {
+  animation: card-rp-roll 0.16s steps(1, end) 0s 1 forwards;
+}
+.group:hover .card-rp-roll-2 {
+  animation: card-rp-roll 0.14s steps(1, end) 0.16s 1 forwards;
+}
+.group:hover .card-rp-roll-3 {
+  animation: card-rp-roll 0.125s steps(1, end) 0.3s 1 forwards;
+}
+.group:hover .card-rp-roll-4 {
+  animation: card-rp-roll 0.115s steps(1, end) 0.425s 1 forwards;
+}
+.group:hover .card-rp-roll-5 {
+  animation: card-rp-roll 0.11s steps(1, end) 0.54s 1 forwards;
+}
+.group:hover .card-rp-roll-6 {
+  animation: card-rp-roll 0.12s steps(1, end) 0.65s 1 forwards;
+}
+.group:hover .card-rp-winner {
+  animation: card-rp-winner 1.45s cubic-bezier(0.2, 0.9, 0.25, 1) forwards;
+}
+.group:hover .card-rp-streak {
+  animation: card-rp-streak 1.45s cubic-bezier(0.4, 0, 0.85, 1) forwards;
+}
+.group:hover .card-rp-confetti {
+  animation: card-rp-confetti 1.45s cubic-bezier(0.12, 0.88, 0.24, 1) forwards;
+}
+.group:hover .card-bt-beam {
+  animation: card-bt-beam 1.35s cubic-bezier(0.25, 0.9, 0.35, 1) forwards;
+}
+.group:hover .card-bt-strike {
+  animation: card-bt-strike 1.35s ease-out forwards;
+}
+.group:hover .card-bt-add {
+  animation: card-bt-add 1.35s ease-out forwards;
+}
+.group:hover .card-bt-old-hide {
+  animation: card-bt-old-hide 1.35s ease-out forwards;
+}
+.group:hover .card-bt-badge {
+  animation: card-bt-badge 1.35s ease-out forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

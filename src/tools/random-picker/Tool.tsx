@@ -16,7 +16,7 @@ const FILE_LIMIT = 5 * 1024 * 1024;
 
 export default function RandomPicker() {
   const ready = useStoresHydrated(persistedStores);
-  const { noRepeat, intervalMs, fontScale, fxEnabled } = useSettings();
+  const { noRepeat, intervalMs, fontScale, fxEnabled, shakeEnabled } = useSettings();
   const { namesText, picked } = useSession();
   const [switching, setSwitching] = useState<string | null>(null);
   const [revealKey, setRevealKey] = useState(0);
@@ -58,11 +58,12 @@ export default function RandomPicker() {
     let shown = nextRollingName(pool, undefined);
     setSwitching(shown ?? "");
 
-    // 随机切换带平滑加速感：起步略稳，1.1 秒内自然提速到极速，和背景流光丝同频加速
+    // 慢热递进加速：起步从容，4.8 秒内慢慢提速到极速，和背景流光丝与渐强微震同频蓄力
     const tick = () => {
-      const elapsed = Math.min(1, (performance.now() - startedAt) / 1100);
+      const elapsed = Math.min(1, (performance.now() - startedAt) / 4800);
+      const ease = Math.pow(elapsed, 1.55);
       const base = intervalRef.current;
-      const delay = Math.max(24, Math.round(base * (1.42 - 0.72 * elapsed * elapsed)));
+      const delay = Math.max(24, Math.round(base * (2.7 - 2.28 * ease)));
       timer.current = setTimeout(() => {
         shown = nextRollingName(poolRef.current, shown);
         setSwitching(shown ?? "");
@@ -182,6 +183,7 @@ export default function RandomPicker() {
             running={running}
             revealKey={revealKey}
             fxEnabled={fxEnabled}
+            shakeEnabled={shakeEnabled}
             fullscreen={fullscreen}
             onToggleFullscreen={toggleFullscreen}
             onToggleRun={running ? stop : start}

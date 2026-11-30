@@ -1,12 +1,15 @@
-// 随机抽取舞台震撼动效引擎（WebGPU 双管线直出 + Canvas 2D 同源物理回退）：
+// 随机抽取舞台震撼动效引擎（WebGPU 双层景深直出 + Canvas 2D 同源物理回退）：
 // - 待机态：0% GPU 自动休眠（纯粹深黑暗房）
-// - 抽取中：高速 3D 径向加速流光针丝，转速随时间拉满
-// - 揭晓瞬间：「砰！砰！砰！」三连环礼花炮（0ms 主炮强震 + 160ms 追炮中震 + 340ms 高空冠冕终爆），
-//   双管线渲染：加色光学辉光层（冲击耀斑 / 射线 / 带光尾焰火星火）+ 700+ 片高饱和 3D 金属箔礼花 + 实时同步镜头震动！
+// - 抽取中：4.8 秒慢热递进加速流光针丝 + 独立可控的渐强高频「滋滋滋」微震动
+// - 揭晓瞬间：「砰！砰！砰！」三连环礼花炮（0ms 主炮强震 + 160ms 追炮中震 + 330ms 高空冠冕终爆），
+//   双层画布渲染（后景层在文字后 + 透明前景层在文字前），去掉生硬光圈，保留柔光耀斑、带光尾星火与前后穿插的 3D 高饱和金属箔礼花！
 
-const MAX_GLOW = 960;
-const MAX_FOIL = 1200;
+const MAX_GLOW_BACK = 820;
+const MAX_FOIL_BACK = 920;
+const MAX_GLOW_FRONT = 320;
+const MAX_FOIL_FRONT = 440;
 const STREAK_COUNT = 160;
+const ACCEL_DURATION = 4.8;
 
 // 高饱和炫彩金属礼花色板（深黑暗房下极具张力与光泽感）
 const PALETTE: readonly [number, number, number][] = [
@@ -52,11 +55,11 @@ type GpuCanvasContextLike = {
   getCurrentTexture(): { createView(): unknown };
 };
 
-// 共享高效 Instanced 着色器（同时服务加色光学发光管线与 3D 金属箔礼花管线）
+// 共享高效 Instanced 着色器（同时服务加色光学发光管线与 3D 金属箔礼花管线，无光圈硬边）
 // 每实例 12 个 float（48 bytes）：
 //   i0 = (cxPx, cyPx, halfWPx, halfHPx)
 //   i1 = (rotRad, shape, glint, alpha)
-//        shape: 0=3D金属丝带矩形, 1=菱形箔片, 2=加速流光针丝/焰火尾迹, 3=高亮星火核心, 4=爆发柔光耀斑, 5=极细冲击波环
+//        shape: 0=3D金属丝带矩形, 1=菱形箔片, 2=加速流光针丝/焰火尾迹, 3=高亮星火核心, 4=爆发柔光耀斑
 //   i2 = (r, g, b, shade)
 const INSTANCED_WGSL = /* wgsl */ `
 struct Uniforms {
@@ -138,18 +141,12 @@ fn fs(in: Out) -> @location(0) vec4f {
     let cross = exp(-abs(in.local.x) * 14.0) * exp(-abs(in.local.y) * 2.8) + exp(-abs(in.local.y) * 14.0) * exp(-abs(in.local.x) * 2.8);
     mask = min(1.0, core + cross * 0.42);
     col = mix(col, vec3f(1.0, 0.99, 0.95), core * 0.9);
-  } else if (shape < 4.5) {
-    // 4: 爆发瞬间柔光耀斑（无硬边，自然指数衰减）
+  } else {
+    // 4: 爆发瞬间柔光耀斑（无硬边光圈，自然幂次柔散）
     let r2 = dot(in.local, in.local);
     if (r2 > 1.0) { discard; }
-    mask = pow(1.0 - r2, 2.6);
-    col = mix(col, vec3f(1.0, 0.98, 0.92), mask * 0.65);
-  } else {
-    // 5: 极细锐利冲击波光环（避免粗糊圆圈感）
-    let r = length(in.local);
-    if (r > 1.0) { discard; }
-    mask = exp(-pow((r - 0.95) * 68.0, 2.0));
-    col = mix(col, vec3f(1.0, 0.99, 0.94), 0.7);
+    mask = pow(1.0 - r2, 3.1);
+    col = mix(col, vec3f(1.0, 0.98, 0.92), mask * 0.58);
   }
 
   let a = clamp(mask * alpha, 0.0, 1.0);
@@ -164,8 +161,10 @@ type FxCore = {
   glowPipeline: unknown;
   foilPipeline: unknown;
   uniformBuffer: GpuBufferLike;
-  glowBuffer: GpuBufferLike;
-  foilBuffer: GpuBufferLike;
+  glowBackBuffer: GpuBufferLike;
+  foilBackBuffer: GpuBufferLike;
+  glowFrontBuffer: GpuBufferLike;
+  foilFrontBuffer: GpuBufferLike;
   glowBindGroup: unknown;
   foilBindGroup: unknown;
   uniformF32: Float32Array;
@@ -208,7 +207,7 @@ async function initCore(): Promise<FxCore | null> {
       },
     ];
 
-    // 管线 1：加色光学辉光（耀斑 / 冲击波 / 射线 / 带光尾星火 / 加速流光）
+    // 管线 1：加色光学辉光（柔光耀斑 / 带光尾星火 / 加速流光）
     const glowPipeline = device.createRenderPipeline({
       layout: "auto",
       vertex: { module: shader, entryPoint: "vs", buffers: vertexBuffers },
@@ -228,7 +227,7 @@ async function initCore(): Promise<FxCore | null> {
       primitive: { topology: "triangle-list" },
     });
 
-    // 管线 2：3D 金属箔礼花（预乘 Alpha 标准混合，高光与立体遮挡兼具）
+    // 管线 2：3D 金属箔礼花（预乘 Alpha 标准混合，高光与透明前景遮挡兼具）
     const foilPipeline = device.createRenderPipeline({
       layout: "auto",
       vertex: { module: shader, entryPoint: "vs", buffers: vertexBuffers },
@@ -249,8 +248,10 @@ async function initCore(): Promise<FxCore | null> {
     });
 
     const uniformBuffer = device.createBuffer({ size: 16, usage: 0x40 | 0x08 });
-    const glowBuffer = device.createBuffer({ size: MAX_GLOW * 48, usage: 0x20 | 0x08 });
-    const foilBuffer = device.createBuffer({ size: MAX_FOIL * 48, usage: 0x20 | 0x08 });
+    const glowBackBuffer = device.createBuffer({ size: MAX_GLOW_BACK * 48, usage: 0x20 | 0x08 });
+    const foilBackBuffer = device.createBuffer({ size: MAX_FOIL_BACK * 48, usage: 0x20 | 0x08 });
+    const glowFrontBuffer = device.createBuffer({ size: MAX_GLOW_FRONT * 48, usage: 0x20 | 0x08 });
+    const foilFrontBuffer = device.createBuffer({ size: MAX_FOIL_FRONT * 48, usage: 0x20 | 0x08 });
 
     const glowBindGroup = device.createBindGroup({
       layout: (glowPipeline as { getBindGroupLayout(i: number): unknown }).getBindGroupLayout(0),
@@ -267,8 +268,10 @@ async function initCore(): Promise<FxCore | null> {
       glowPipeline,
       foilPipeline,
       uniformBuffer,
-      glowBuffer,
-      foilBuffer,
+      glowBackBuffer,
+      foilBackBuffer,
+      glowFrontBuffer,
+      foilFrontBuffer,
       glowBindGroup,
       foilBindGroup,
       uniformF32: new Float32Array(4),
@@ -278,8 +281,10 @@ async function initCore(): Promise<FxCore | null> {
     void device.lost.then(() => {
       core.lost = true;
       core.uniformBuffer.destroy();
-      core.glowBuffer.destroy();
-      core.foilBuffer.destroy();
+      core.glowBackBuffer.destroy();
+      core.foilBackBuffer.destroy();
+      core.glowFrontBuffer.destroy();
+      core.foilFrontBuffer.destroy();
       corePromise = null;
       coreResolved = undefined;
       for (const fn of lostListeners) fn();
@@ -302,7 +307,7 @@ export function isFxGpuReadySync(): boolean | undefined {
 }
 
 // ---------------------------------------------------------------------------
-// 「砰！砰！砰！」三连环礼花炮 + 光学耀斑 + 镜头震动物理引擎
+// 慢热加速 + 渐强高频微震 + 「砰！砰！砰！」前后景分层礼花物理引擎
 // ---------------------------------------------------------------------------
 
 type Streak = {
@@ -334,6 +339,8 @@ type FoilPiece = {
   life: number;
   maxLife: number;
   shape: 0 | 1;
+  /** 0 = 文字后方（中远景），1 = 文字前方（近景大箔片） */
+  layer: 0 | 1;
   color: readonly [number, number, number];
 };
 
@@ -350,6 +357,7 @@ type Spark = {
   twinklePhase: number;
   life: number;
   maxLife: number;
+  layer: 0 | 1;
   color: readonly [number, number, number];
 };
 
@@ -359,7 +367,6 @@ type Flash = {
   maxRadius: number;
   life: number;
   maxLife: number;
-  kind: "flare" | "ring";
   color: readonly [number, number, number];
 };
 
@@ -381,25 +388,35 @@ class CelebrationSim {
   dpr = 1;
   running = false;
   enabled = true;
+  shakeEnabled = true;
   reduced = false;
-  momentum = 0;
 
-  // 物理阻尼镜头震动（砰！砰！砰！每炮瞬冲震一下，随后弹性衰减回零）
+  // 慢热蓄力计时（0 -> ACCEL_DURATION），同时驱动流光提速与高频「滋滋滋」渐强震动
+  runElapsed = 0;
+  momentum = 0;
+  rumbleAmp = 0;
+  rumbleClock = 0;
+
+  // 三连爆强力物理阻尼震动（每炮猛冲再弹性回位）
   shakeAmp = 0;
   shakeClock = 0;
   shakeZeroed = true;
 
-  glowBuf = new Float32Array(MAX_GLOW * 12);
-  glowCount = 0;
-  foilBuf = new Float32Array(MAX_FOIL * 12);
-  foilCount = 0;
+  glowBackBuf = new Float32Array(MAX_GLOW_BACK * 12);
+  glowBackCount = 0;
+  foilBackBuf = new Float32Array(MAX_FOIL_BACK * 12);
+  foilBackCount = 0;
+  glowFrontBuf = new Float32Array(MAX_GLOW_FRONT * 12);
+  glowFrontCount = 0;
+  foilFrontBuf = new Float32Array(MAX_FOIL_FRONT * 12);
+  foilFrontCount = 0;
 
   constructor() {
     for (let i = 0; i < STREAK_COUNT; i++) {
       this.streaks.push({
         angle: Math.random() * Math.PI * 2,
         depth: 0.08 + Math.random() * 0.92,
-        speed: 0.72 + Math.random() * 1.25,
+        speed: 0.65 + Math.random() * 1.15,
         tintIdx: i % 5 === 0 ? 1 : i % 3 === 0 ? 0 : 5,
         thickness: 0.9 + Math.random() * 1.0,
       });
@@ -407,45 +424,47 @@ class CelebrationSim {
   }
 
   hasActivity(): boolean {
-    return (
+    const visualActive =
       this.enabled &&
       (this.running ||
         this.momentum > 0.008 ||
         this.foils.length > 0 ||
         this.sparks.length > 0 ||
-        this.flashes.length > 0 ||
-        this.waves.length > 0 ||
-        this.shakeAmp > 0.15)
-    );
+        this.flashes.length > 0);
+    const shakeActive = this.shakeEnabled && !this.reduced && (this.running || this.rumbleAmp > 0.04 || this.shakeAmp > 0.14);
+    return visualActive || shakeActive || this.waves.length > 0;
   }
 
   private kickShake(strengthPx: number) {
-    if (this.reduced) return;
-    this.shakeAmp = Math.min(20, Math.max(this.shakeAmp * 0.55, strengthPx));
+    if (!this.shakeEnabled || this.reduced) return;
+    this.shakeAmp = Math.min(26, Math.max(this.shakeAmp * 0.52, strengthPx));
     this.shakeZeroed = false;
   }
 
-  private addFlash(x: number, y: number, maxRadius: number, maxLife: number, kind: "flare" | "ring", color: readonly [number, number, number]) {
-    this.flashes.push({ x, y, maxRadius, life: 0, maxLife, kind, color });
+  private addFlash(x: number, y: number, maxRadius: number, maxLife: number, color: readonly [number, number, number]) {
+    this.flashes.push({ x, y, maxRadius, life: 0, maxLife, color });
   }
 
   private fireCannon(originX: number, originY: number, dirSign: 1 | -1, foilCount: number, sparkCount: number, speedMult: number) {
+    if (!this.enabled) return;
     const h = this.height;
     const s = Math.max(0.75, Math.min(this.width, h) / 760);
 
-    // 炮口瞬闪耀斑
-    this.addFlash(originX, originY, 170 * s, 0.28, "flare", PALETTE[0]!);
+    // 炮口瞬闪柔光（无圆环）
+    this.addFlash(originX, originY, 180 * s, 0.28, PALETTE[0]!);
 
     for (let i = 0; i < foilCount; i++) {
-      const spread = (28 + Math.random() * 48) * (Math.PI / 180);
-      // 极速初速：瞬间“砰”地轰向舞台上空！
-      const speed = (1.55 + Math.pow(Math.random(), 0.65) * 1.85) * h * speedMult;
+      const spread = (26 + Math.random() * 50) * (Math.PI / 180);
+      // 约 22% 分到文字前景层，带近景放大与提速，兼顾立体纵深与中签人名清晰度
+      const layer: 0 | 1 = Math.random() < 0.22 ? 1 : 0;
+      const depthScale = layer === 1 ? 1.2 + Math.random() * 0.26 : 0.88 + Math.random() * 0.16;
+      const speed = (1.55 + Math.pow(Math.random(), 0.65) * 1.9) * h * speedMult * (layer === 1 ? 1.08 : 1.0);
       const isRibbon = Math.random() < 0.72;
-      const sizeScale = (0.95 + Math.random() * 0.85) * s;
+      const sizeScale = (0.94 + Math.random() * 0.8) * s * depthScale;
       const color = PALETTE[Math.floor(Math.random() * PALETTE.length)]!;
       this.foils.push({
-        x: originX + (Math.random() - 0.5) * 22 * s,
-        y: originY + (Math.random() - 0.5) * 18 * s,
+        x: originX + (Math.random() - 0.5) * 24 * s,
+        y: originY + (Math.random() - 0.5) * 20 * s,
         vx: Math.cos(spread) * speed * dirSign,
         vy: -Math.sin(spread) * speed,
         rx: Math.random() * Math.PI * 2,
@@ -456,21 +475,23 @@ class CelebrationSim {
         vrz: (Math.random() - 0.5) * 11,
         w: (isRibbon ? 7.4 + Math.random() * 6.5 : 5.0 + Math.random() * 3.2) * sizeScale,
         h: (isRibbon ? 2.7 + Math.random() * 1.9 : 5.0 + Math.random() * 3.2) * sizeScale,
-        drag: 2.55 + Math.random() * 1.35,
-        gravity: (250 + Math.random() * 160) * s,
+        drag: (layer === 1 ? 2.35 : 2.6) + Math.random() * 1.35,
+        gravity: (245 + Math.random() * 165) * s * (layer === 1 ? 1.08 : 1.0),
         flutterPhase: Math.random() * Math.PI * 2,
         flutterFreq: 4 + Math.random() * 4.5,
-        flutterAmp: (44 + Math.random() * 68) * s,
+        flutterAmp: (46 + Math.random() * 72) * s * depthScale,
         life: 0,
         maxLife: 2.8 + Math.random() * 1.9,
         shape: isRibbon ? 0 : 1,
+        layer,
         color,
       });
     }
 
     for (let i = 0; i < sparkCount; i++) {
-      const spread = (24 + Math.random() * 54) * (Math.PI / 180);
-      const speed = (1.7 + Math.random() * 2.1) * h * speedMult;
+      const spread = (22 + Math.random() * 54) * (Math.PI / 180);
+      const layer: 0 | 1 = Math.random() < 0.22 ? 1 : 0;
+      const speed = (1.75 + Math.random() * 2.15) * h * speedMult;
       const color = i % 3 === 0 ? PALETTE[0]! : i % 3 === 1 ? PALETTE[6]! : PALETTE[5]!;
       this.sparks.push({
         x: originX,
@@ -479,34 +500,37 @@ class CelebrationSim {
         vy: -Math.sin(spread) * speed,
         drag: 3.1 + Math.random() * 1.4,
         gravity: 190 * s,
-        size: (2.2 + Math.random() * 2.8) * s,
-        trailScale: 0.038 + Math.random() * 0.025,
+        size: (2.2 + Math.random() * 2.8) * s * (layer === 1 ? 1.15 : 1.0),
+        trailScale: 0.04 + Math.random() * 0.025,
         twinkleFreq: 16 + Math.random() * 14,
         twinklePhase: Math.random() * Math.PI * 2,
         life: 0,
         maxLife: 0.65 + Math.random() * 0.75,
+        layer,
         color,
       });
     }
   }
 
-  private fireCrownBurst(cx: number, cy: number, foilCount: number, sparkCount: number, ringRadius: number, colorHint: readonly [number, number, number]) {
+  private fireCrownBurst(cx: number, cy: number, foilCount: number, sparkCount: number, flareRadius: number, colorHint: readonly [number, number, number]) {
+    if (!this.enabled) return;
     const minSide = Math.min(this.width, this.height);
     const s = Math.max(0.75, minSide / 760);
 
-    // 中心璀璨爆发耀斑 + 极细冲击波环
-    this.addFlash(cx, cy, ringRadius * 0.72, 0.42, "flare", colorHint);
-    this.addFlash(cx, cy, ringRadius, 0.56, "ring", colorHint);
+    // 仅保留柔和光学爆发晕光，去掉环状光圈
+    this.addFlash(cx, cy, flareRadius, 0.38, colorHint);
 
     for (let i = 0; i < foilCount; i++) {
       const ang = Math.random() * Math.PI * 2;
-      const spd = (0.55 + Math.pow(Math.random(), 0.7) * 1.45) * minSide;
+      const layer: 0 | 1 = Math.random() < 0.22 ? 1 : 0;
+      const depthScale = layer === 1 ? 1.2 + Math.random() * 0.25 : 0.88 + Math.random() * 0.16;
+      const spd = (0.58 + Math.pow(Math.random(), 0.7) * 1.48) * minSide * (layer === 1 ? 1.06 : 1.0);
       const isRibbon = Math.random() < 0.65;
-      const sizeScale = (0.85 + Math.random() * 0.75) * s;
+      const sizeScale = (0.85 + Math.random() * 0.75) * s * depthScale;
       const color = PALETTE[Math.floor(Math.random() * PALETTE.length)]!;
       this.foils.push({
-        x: cx + (Math.random() - 0.5) * 40 * s,
-        y: cy + (Math.random() - 0.5) * 24 * s,
+        x: cx + (Math.random() - 0.5) * 44 * s,
+        y: cy + (Math.random() - 0.5) * 26 * s,
         vx: Math.cos(ang) * spd,
         vy: Math.sin(ang) * spd - 0.22 * this.height,
         rx: Math.random() * Math.PI * 2,
@@ -517,21 +541,23 @@ class CelebrationSim {
         vrz: (Math.random() - 0.5) * 12,
         w: (isRibbon ? 6.8 + Math.random() * 5.2 : 4.8 + Math.random() * 2.8) * sizeScale,
         h: (isRibbon ? 2.5 + Math.random() * 1.6 : 4.8 + Math.random() * 2.8) * sizeScale,
-        drag: 2.8 + Math.random() * 1.3,
-        gravity: (220 + Math.random() * 140) * s,
+        drag: (layer === 1 ? 2.55 : 2.85) + Math.random() * 1.3,
+        gravity: (220 + Math.random() * 145) * s,
         flutterPhase: Math.random() * Math.PI * 2,
         flutterFreq: 4 + Math.random() * 4.5,
-        flutterAmp: 42 * s,
+        flutterAmp: 44 * s * depthScale,
         life: 0,
         maxLife: 2.3 + Math.random() * 1.7,
         shape: isRibbon ? 0 : 1,
+        layer,
         color,
       });
     }
 
     for (let i = 0; i < sparkCount; i++) {
       const ang = (i / sparkCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.14;
-      const spd = (0.65 + Math.pow(Math.random(), 0.62) * 1.55) * minSide;
+      const layer: 0 | 1 = Math.random() < 0.22 ? 1 : 0;
+      const spd = (0.68 + Math.pow(Math.random(), 0.62) * 1.58) * minSide;
       const color = i % 4 === 0 ? PALETTE[1]! : i % 2 === 0 ? PALETTE[0]! : PALETTE[5]!;
       this.sparks.push({
         x: cx,
@@ -540,55 +566,57 @@ class CelebrationSim {
         vy: Math.sin(ang) * spd,
         drag: 3.3 + Math.random() * 1.5,
         gravity: 120 * s,
-        size: (2.3 + Math.random() * 3.0) * s,
+        size: (2.3 + Math.random() * 3.0) * s * (layer === 1 ? 1.15 : 1.0),
         trailScale: 0.045 + Math.random() * 0.025,
         twinkleFreq: 18 + Math.random() * 14,
         twinklePhase: Math.random() * Math.PI * 2,
         life: 0,
         maxLife: 0.72 + Math.random() * 0.85,
+        layer,
         color,
       });
     }
   }
 
-  /** 引爆「砰！砰！砰！」三连环礼花演出 */
+  /** 引爆「砰！砰！砰！」三连环礼花演出（礼花动效与界面震动各自独立受控） */
   burst() {
-    if (!this.enabled) return;
+    if (!this.enabled && !this.shakeEnabled) return;
+    this.runElapsed = 0;
     this.momentum = 0;
+    this.rumbleAmp = 0;
     this.waves.length = 0;
 
-    // 避免高频连抽堆积超限
-    if (this.foils.length > 420) this.foils.splice(0, this.foils.length - 420);
-    if (this.sparks.length > 260) this.sparks.splice(0, this.sparks.length - 260);
+    if (this.foils.length > 460) this.foils.splice(0, this.foils.length - 460);
+    if (this.sparks.length > 280) this.sparks.splice(0, this.sparks.length - 280);
 
     const w = this.width;
     const h = this.height;
     const minSide = Math.min(w, h);
 
-    // 第 1 声「砰！」（0ms）：左右底角双主炮轰鸣 + 中央金光耀斑与星火炸裂 + 强烈镜头震动
-    this.kickShake(11);
-    this.fireCannon(w * 0.03, h * 0.97, 1, 145, 58, 1.05);
-    this.fireCannon(w * 0.97, h * 0.97, -1, 145, 58, 1.05);
-    this.fireCrownBurst(w * 0.5, h * 0.44, 65, 96, minSide * 0.58, PALETTE[0]!);
+    // 第 1 声「砰！」（0ms）：左右底角双主炮轰鸣 + 中央璀璨炸裂 + 强冲击晃动
+    this.kickShake(18);
+    this.fireCannon(w * 0.03, h * 0.97, 1, 155, 58, 1.06);
+    this.fireCannon(w * 0.97, h * 0.97, -1, 155, 58, 1.06);
+    this.fireCrownBurst(w * 0.5, h * 0.44, 72, 96, minSide * 0.44, PALETTE[0]!);
 
-    // 第 2 声「砰！」（155ms）：中段侧翼二次追炮 + 清脆二次微震
+    // 第 2 声「砰！」（160ms）：中段侧翼二次追炮 + 明显二次冲击晃动
     this.waves.push({
-      delay: 0.155,
+      delay: 0.16,
       run: () => {
-        this.kickShake(6.5);
-        this.fireCannon(w * 0.16, h * 0.94, 1, 95, 40, 0.95);
-        this.fireCannon(w * 0.84, h * 0.94, -1, 95, 40, 0.95);
-        this.addFlash(w * 0.5, h * 0.44, minSide * 0.48, 0.34, "flare", PALETTE[1]!);
+        this.kickShake(11.5);
+        this.fireCannon(w * 0.16, h * 0.94, 1, 102, 42, 0.96);
+        this.fireCannon(w * 0.84, h * 0.94, -1, 102, 42, 0.96);
+        if (this.enabled) this.addFlash(w * 0.5, h * 0.44, minSide * 0.36, 0.3, PALETTE[1]!);
       },
     });
 
-    // 第 3 声「砰！」（325ms）：高空双冠冕终爆烟花 + 余震收官，漫天华彩飘落
+    // 第 3 声「砰！」（330ms）：高空双冠冕终爆烟花 + 余震收官
     this.waves.push({
-      delay: 0.325,
+      delay: 0.33,
       run: () => {
-        this.kickShake(4.8);
-        this.fireCrownBurst(w * 0.32, h * 0.28, 70, 68, minSide * 0.42, PALETTE[2]!);
-        this.fireCrownBurst(w * 0.68, h * 0.26, 70, 68, minSide * 0.42, PALETTE[3]!);
+        this.kickShake(8.5);
+        this.fireCrownBurst(w * 0.32, h * 0.28, 76, 68, minSide * 0.32, PALETTE[2]!);
+        this.fireCrownBurst(w * 0.68, h * 0.26, 76, 68, minSide * 0.32, PALETTE[3]!);
       },
     });
   }
@@ -604,37 +632,74 @@ class CelebrationSim {
       }
     }
 
-    // 2. 更新镜头阻尼震动（直接驱动舞台文字层 transform，与礼花炮同帧同步）
-    if (this.shakeAmp > 0.12) {
-      this.shakeClock += dt * 52;
-      this.shakeAmp *= Math.exp(-10.5 * dt);
-      const sx = (Math.sin(this.shakeClock * 1.17) + Math.cos(this.shakeClock * 2.31) * 0.5) * this.shakeAmp * 0.65;
-      const sy = (Math.cos(this.shakeClock * 1.43) + Math.sin(this.shakeClock * 2.09) * 0.5) * this.shakeAmp * 0.65;
-      const sr = Math.sin(this.shakeClock * 1.73) * (this.shakeAmp * 0.065);
-      onShake?.(sx, sy, sr);
-    } else if (!this.shakeZeroed) {
+    // 2. 慢热蓄力进度：4.8 秒内平滑从 0 爬升到 1，同时驱动加速流光和渐强高频「滋滋滋」微震
+    let rawCharge = 0;
+    if (this.running) {
+      this.runElapsed = Math.min(ACCEL_DURATION + 1.5, this.runElapsed + dt);
+      rawCharge = Math.min(1, this.runElapsed / ACCEL_DURATION);
+    } else {
+      this.runElapsed = 0;
+    }
+
+    const targetMomentum = this.enabled && this.running ? Math.pow(rawCharge, 1.55) : 0;
+    const momRate = targetMomentum > this.momentum ? 5.5 : 12.0;
+    this.momentum += (targetMomentum - this.momentum) * (1 - Math.exp(-momRate * dt));
+    if (this.momentum < 0.002 && !this.running) this.momentum = 0;
+
+    // 3. 合成界面震动 = 蓄力期渐强高频「滋滋滋」微震 + 爆炸期强力阻尼冲击晃动
+    const canShake = this.shakeEnabled && !this.reduced;
+    const targetRumble = canShake && this.running ? Math.pow(rawCharge, 2.05) * 5.6 : 0;
+    const rumbleRate = targetRumble > this.rumbleAmp ? 6.0 : 18.0;
+    this.rumbleAmp += (targetRumble - this.rumbleAmp) * (1 - Math.exp(-rumbleRate * dt));
+    if (this.rumbleAmp < 0.03 && !this.running) this.rumbleAmp = 0;
+
+    let totalX = 0;
+    let totalY = 0;
+    let totalRot = 0;
+
+    if (canShake && this.rumbleAmp > 0.035) {
+      // 高频多谐波嗡震（25~40Hz 级别），越临近满速频率越高、振幅越强，呈现鲜明「滋滋滋滋」蓄力感
+      this.rumbleClock += dt * (155 + 95 * rawCharge);
+      const t = this.rumbleClock;
+      totalX += (Math.sin(t) * 0.55 + Math.cos(t * 1.73) * 0.3 + Math.sin(t * 2.89) * 0.15) * this.rumbleAmp;
+      totalY += (Math.cos(t * 1.29) * 0.55 + Math.sin(t * 2.11) * 0.3 + Math.cos(t * 3.17) * 0.15) * this.rumbleAmp;
+      totalRot += Math.sin(t * 1.47) * (this.rumbleAmp * 0.085);
+      this.shakeZeroed = false;
+    }
+
+    if (canShake && this.shakeAmp > 0.14) {
+      this.shakeClock += dt * 58;
+      this.shakeAmp *= Math.exp(-8.6 * dt);
+      totalX += (Math.sin(this.shakeClock * 1.17) + Math.cos(this.shakeClock * 2.31) * 0.55) * this.shakeAmp * 0.78;
+      totalY += (Math.cos(this.shakeClock * 1.43) + Math.sin(this.shakeClock * 2.09) * 0.55) * this.shakeAmp * 0.78;
+      totalRot += Math.sin(this.shakeClock * 1.73) * (this.shakeAmp * 0.095);
+      this.shakeZeroed = false;
+    } else if (this.shakeAmp <= 0.14) {
       this.shakeAmp = 0;
+    }
+
+    if (totalX !== 0 || totalY !== 0 || totalRot !== 0) {
+      onShake?.(totalX, totalY, totalRot);
+    } else if (!this.shakeZeroed) {
       this.shakeZeroed = true;
       onShake?.(0, 0, 0);
     }
 
-    // 3. 抽取加速流光动量
-    const target = this.enabled && this.running ? 1 : 0;
-    const rate = target > this.momentum ? 2.4 : 12.0;
-    this.momentum += (target - this.momentum) * (1 - Math.exp(-rate * dt));
-    if (this.momentum < 0.002 && !this.running) this.momentum = 0;
-
-    let gIdx = 0;
-    let fIdx = 0;
-    const gBuf = this.glowBuf;
-    const fBuf = this.foilBuf;
+    let gbIdx = 0;
+    let fbIdx = 0;
+    let gfIdx = 0;
+    let ffIdx = 0;
+    const gbBuf = this.glowBackBuf;
+    const fbBuf = this.foilBackBuf;
+    const gfBuf = this.glowFrontBuf;
+    const ffBuf = this.foilFrontBuf;
     const w = this.width;
     const h = this.height;
     const cx = w * 0.5;
     const cy = h * 0.44;
     const maxR = Math.hypot(w * 0.6, h * 0.62);
 
-    // 4. 爆发柔光耀斑 & 极细冲击波环（写进加色发光缓冲区）
+    // 4. 爆发柔光耀斑（仅后景层，纯粹柔和辉光，无圆环）
     for (let i = this.flashes.length - 1; i >= 0; i--) {
       const fl = this.flashes[i]!;
       fl.life += dt;
@@ -642,31 +707,31 @@ class CelebrationSim {
         this.flashes.splice(i, 1);
         continue;
       }
-      if (gIdx >= MAX_GLOW) continue;
+      if (gbIdx >= MAX_GLOW_BACK) continue;
       const t = fl.life / fl.maxLife;
       const easeOut = 1 - Math.pow(1 - t, 3);
-      const rad = fl.kind === "ring" ? fl.maxRadius * (0.12 + 0.95 * easeOut) : fl.maxRadius * (0.45 + 0.65 * easeOut);
-      const alpha = fl.kind === "ring" ? Math.pow(1 - t, 1.9) * 0.42 : Math.pow(1 - t, 2.2) * 0.48;
-      const o = gIdx * 12;
-      gBuf[o + 0] = fl.x;
-      gBuf[o + 1] = fl.y;
-      gBuf[o + 2] = rad;
-      gBuf[o + 3] = rad;
-      gBuf[o + 4] = 0;
-      gBuf[o + 5] = fl.kind === "ring" ? 5 : 4;
-      gBuf[o + 6] = 0;
-      gBuf[o + 7] = alpha;
-      gBuf[o + 8] = fl.color[0];
-      gBuf[o + 9] = fl.color[1];
-      gBuf[o + 10] = fl.color[2];
-      gBuf[o + 11] = 1;
-      gIdx++;
+      const rad = fl.maxRadius * (0.45 + 0.62 * easeOut);
+      const alpha = Math.pow(1 - t, 2.3) * 0.4;
+      const o = gbIdx * 12;
+      gbBuf[o + 0] = fl.x;
+      gbBuf[o + 1] = fl.y;
+      gbBuf[o + 2] = rad;
+      gbBuf[o + 3] = rad;
+      gbBuf[o + 4] = 0;
+      gbBuf[o + 5] = 4;
+      gbBuf[o + 6] = 0;
+      gbBuf[o + 7] = alpha;
+      gbBuf[o + 8] = fl.color[0];
+      gbBuf[o + 9] = fl.color[1];
+      gbBuf[o + 10] = fl.color[2];
+      gbBuf[o + 11] = 1;
+      gbIdx++;
     }
 
-    // 5. 抽取期间的高速径向加速流光针丝（加色发光缓冲区）
-    if (this.enabled && this.momentum > 0.01) {
+    // 5. 慢热加速径向流光针丝（仅后景层，不遮挡居中切换人名）
+    if (this.enabled && this.momentum > 0.008) {
       const m = this.momentum;
-      const accel = 0.28 + m * m * 2.85;
+      const accel = 0.14 + m * m * 3.1;
       for (const st of this.streaks) {
         st.depth -= st.speed * accel * dt;
         if (st.depth <= 0.035) {
@@ -676,33 +741,33 @@ class CelebrationSim {
         const inv = 1 / st.depth;
         const radial = Math.min(maxR * 1.2, (inv - 1) * Math.min(w, h) * 0.13);
         const safeInner = Math.min(w, h) * 0.15;
-        if (radial < safeInner || gIdx >= MAX_GLOW) continue;
-        const len = Math.min(maxR * 0.38, (18 + radial * 0.26) * (0.4 + m * 1.7) * this.dpr);
+        if (radial < safeInner || gbIdx >= MAX_GLOW_BACK) continue;
+        const len = Math.min(maxR * 0.4, (14 + radial * 0.26) * (0.3 + m * 1.85) * this.dpr);
         const px = cx + Math.cos(st.angle) * (radial + len * 0.35);
         const py = cy + Math.sin(st.angle) * (radial + len * 0.35);
         const fadeIn = Math.min(1, (radial - safeInner) / (safeInner * 1.1));
         const fadeOut = Math.max(0, 1 - radial / (maxR * 1.15));
-        const alpha = fadeIn * fadeOut * m * (0.34 + 0.58 * Math.min(1, inv * 0.17));
+        const alpha = fadeIn * fadeOut * Math.pow(m, 0.85) * (0.32 + 0.62 * Math.min(1, inv * 0.17));
         if (alpha < 0.01) continue;
         const col = PALETTE[st.tintIdx]!;
-        const o = gIdx * 12;
-        gBuf[o + 0] = px;
-        gBuf[o + 1] = py;
-        gBuf[o + 2] = len * 0.5;
-        gBuf[o + 3] = st.thickness * this.dpr;
-        gBuf[o + 4] = st.angle;
-        gBuf[o + 5] = 2;
-        gBuf[o + 6] = 0;
-        gBuf[o + 7] = alpha;
-        gBuf[o + 8] = col[0];
-        gBuf[o + 9] = col[1];
-        gBuf[o + 10] = col[2];
-        gBuf[o + 11] = 1;
-        gIdx++;
+        const o = gbIdx * 12;
+        gbBuf[o + 0] = px;
+        gbBuf[o + 1] = py;
+        gbBuf[o + 2] = len * 0.5;
+        gbBuf[o + 3] = st.thickness * this.dpr;
+        gbBuf[o + 4] = st.angle;
+        gbBuf[o + 5] = 2;
+        gbBuf[o + 6] = 0;
+        gbBuf[o + 7] = alpha;
+        gbBuf[o + 8] = col[0];
+        gbBuf[o + 9] = col[1];
+        gbBuf[o + 10] = col[2];
+        gbBuf[o + 11] = 1;
+        gbIdx++;
       }
     }
 
-    // 6. 璀璨焰火星火（核心星芒 + 速度光尾，全部走加色发光管线）
+    // 6. 璀璨焰火星火（按 layer 分发至文字后方/前方加色缓冲）
     for (let i = this.sparks.length - 1; i >= 0; i--) {
       const sp = this.sparks[i]!;
       sp.life += dt;
@@ -720,51 +785,56 @@ class CelebrationSim {
       const twinkle = 0.6 + 0.4 * Math.sin(sp.life * sp.twinkleFreq + sp.twinklePhase);
       const alpha = Math.min(1, remain * 1.55) * twinkle;
       const spd = Math.hypot(sp.vx, sp.vy);
+      const front = sp.layer === 1;
+      const dst = front ? gfBuf : gbBuf;
+      const cap = front ? MAX_GLOW_FRONT : MAX_GLOW_BACK;
+      let idx = front ? gfIdx : gbIdx;
 
-      // 高速运动时拖出锐利焰火光尾
-      if (spd > 140 * this.dpr && gIdx < MAX_GLOW) {
+      if (spd > 140 * this.dpr && idx < cap) {
         const trailLen = Math.min(95 * this.dpr, spd * sp.trailScale);
         const ang = Math.atan2(sp.vy, sp.vx);
-        const o = gIdx * 12;
-        gBuf[o + 0] = sp.x - Math.cos(ang) * trailLen * 0.45;
-        gBuf[o + 1] = sp.y - Math.sin(ang) * trailLen * 0.45;
-        gBuf[o + 2] = trailLen * 0.5;
-        gBuf[o + 3] = Math.max(1.1 * this.dpr, sp.size * 0.42);
-        gBuf[o + 4] = ang;
-        gBuf[o + 5] = 2;
-        gBuf[o + 6] = 0;
-        gBuf[o + 7] = alpha * 0.82;
-        gBuf[o + 8] = sp.color[0];
-        gBuf[o + 9] = sp.color[1];
-        gBuf[o + 10] = sp.color[2];
-        gBuf[o + 11] = 1;
-        gIdx++;
+        const o = idx * 12;
+        dst[o + 0] = sp.x - Math.cos(ang) * trailLen * 0.45;
+        dst[o + 1] = sp.y - Math.sin(ang) * trailLen * 0.45;
+        dst[o + 2] = trailLen * 0.5;
+        dst[o + 3] = Math.max(1.1 * this.dpr, sp.size * 0.42);
+        dst[o + 4] = ang;
+        dst[o + 5] = 2;
+        dst[o + 6] = 0;
+        dst[o + 7] = alpha * 0.82;
+        dst[o + 8] = sp.color[0];
+        dst[o + 9] = sp.color[1];
+        dst[o + 10] = sp.color[2];
+        dst[o + 11] = 1;
+        idx++;
       }
 
-      // 十字星芒焰火亮点
-      if (gIdx < MAX_GLOW) {
-        const o = gIdx * 12;
-        gBuf[o + 0] = sp.x;
-        gBuf[o + 1] = sp.y;
-        gBuf[o + 2] = sp.size * 2.1;
-        gBuf[o + 3] = sp.size * 2.1;
-        gBuf[o + 4] = 0;
-        gBuf[o + 5] = 3;
-        gBuf[o + 6] = 0;
-        gBuf[o + 7] = alpha;
-        gBuf[o + 8] = sp.color[0];
-        gBuf[o + 9] = sp.color[1];
-        gBuf[o + 10] = sp.color[2];
-        gBuf[o + 11] = 1;
-        gIdx++;
+      if (idx < cap) {
+        const o = idx * 12;
+        dst[o + 0] = sp.x;
+        dst[o + 1] = sp.y;
+        dst[o + 2] = sp.size * 2.1;
+        dst[o + 3] = sp.size * 2.1;
+        dst[o + 4] = 0;
+        dst[o + 5] = 3;
+        dst[o + 6] = 0;
+        dst[o + 7] = alpha;
+        dst[o + 8] = sp.color[0];
+        dst[o + 9] = sp.color[1];
+        dst[o + 10] = sp.color[2];
+        dst[o + 11] = 1;
+        idx++;
       }
+
+      if (front) gfIdx = idx;
+      else gbIdx = idx;
     }
 
-    // 7. 3D 翻滚金属箔礼花（预乘混合管线）
+    // 7. 3D 翻滚金属箔礼花（按 layer 分发至文字后景层与前景层）
     for (let i = this.foils.length - 1; i >= 0; i--) {
       const p = this.foils[i]!;
       p.life += dt;
-      if (p.life >= p.maxLife || p.y > h + 90 * this.dpr) {
+      if (p.life >= p.maxLife || p.y > h + 100 * this.dpr) {
         this.foils.splice(i, 1);
         continue;
       }
@@ -780,7 +850,12 @@ class CelebrationSim {
       p.ry += p.vry * dt;
       p.rz += p.vrz * dt;
 
-      if (fIdx >= MAX_FOIL) continue;
+      const front = p.layer === 1;
+      const dst = front ? ffBuf : fbBuf;
+      const cap = front ? MAX_FOIL_FRONT : MAX_FOIL_BACK;
+      const idx = front ? ffIdx : fbIdx;
+      if (idx >= cap) continue;
+
       const remain = 1 - p.life / p.maxLife;
       const alpha = Math.min(1, remain * 2.8);
       const cx3 = Math.cos(p.rx);
@@ -792,47 +867,61 @@ class CelebrationSim {
       const glint = Math.pow(facing, 5.2);
       const shade = normalZ >= 0 ? 0.96 + 0.22 * facing : 0.65 + 0.22 * facing;
 
-      const o = fIdx * 12;
-      fBuf[o + 0] = p.x;
-      fBuf[o + 1] = p.y;
-      fBuf[o + 2] = hw;
-      fBuf[o + 3] = hh;
-      fBuf[o + 4] = p.rz;
-      fBuf[o + 5] = p.shape;
-      fBuf[o + 6] = glint;
-      fBuf[o + 7] = alpha;
-      fBuf[o + 8] = p.color[0];
-      fBuf[o + 9] = p.color[1];
-      fBuf[o + 10] = p.color[2];
-      fBuf[o + 11] = shade;
-      fIdx++;
+      const o = idx * 12;
+      dst[o + 0] = p.x;
+      dst[o + 1] = p.y;
+      dst[o + 2] = hw;
+      dst[o + 3] = hh;
+      dst[o + 4] = p.rz;
+      dst[o + 5] = p.shape;
+      dst[o + 6] = glint;
+      dst[o + 7] = alpha;
+      dst[o + 8] = p.color[0];
+      dst[o + 9] = p.color[1];
+      dst[o + 10] = p.color[2];
+      dst[o + 11] = shade;
+
+      if (front) ffIdx++;
+      else fbIdx++;
     }
 
-    this.glowCount = gIdx;
-    this.foilCount = fIdx;
+    this.glowBackCount = gbIdx;
+    this.foilBackCount = fbIdx;
+    this.glowFrontCount = gfIdx;
+    this.foilFrontCount = ffIdx;
   }
 }
 
 export type FxController = {
   setEnabled: (enabled: boolean) => void;
+  setShakeEnabled: (enabled: boolean) => void;
   setRunning: (running: boolean) => void;
   triggerReveal: () => void;
   resize: (width: number, height: number, dpr: number) => void;
   dispose: () => void;
 };
 
-/** 绑定 WebGPU 双管线直出控制器；静止自动休眠 0% GPU。 */
-export function mountGpuFx(canvas: HTMLCanvasElement, enabled: boolean, onShake?: ShakeCallback, onLost?: () => void): FxController | null {
+/** 绑定 WebGPU 前后双画布景深直出控制器；静止自动休眠 0% GPU。 */
+export function mountGpuFx(
+  backCanvas: HTMLCanvasElement,
+  frontCanvas: HTMLCanvasElement,
+  enabled: boolean,
+  shakeEnabled: boolean,
+  onShake?: ShakeCallback,
+  onLost?: () => void,
+): FxController | null {
   const core = coreResolved;
   if (!core || core.lost) return null;
-  const ctx = canvas.getContext("webgpu") as GpuCanvasContextLike | null;
-  if (!ctx) return null;
+  const backCtx = backCanvas.getContext("webgpu") as GpuCanvasContextLike | null;
+  const frontCtx = frontCanvas.getContext("webgpu") as GpuCanvasContextLike | null;
+  if (!backCtx || !frontCtx) return null;
 
   const sim = new CelebrationSim();
   sim.enabled = enabled;
+  sim.shakeEnabled = shakeEnabled;
   sim.reduced = typeof window !== "undefined" && Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
-  sim.width = Math.max(2, canvas.width || 640);
-  sim.height = Math.max(2, canvas.height || 360);
+  sim.width = Math.max(2, backCanvas.width || 640);
+  sim.height = Math.max(2, backCanvas.height || 360);
   let configured = false;
   let disposed = false;
   let rafId = 0;
@@ -843,46 +932,82 @@ export function mountGpuFx(canvas: HTMLCanvasElement, enabled: boolean, onShake?
 
   function renderOneFrame() {
     if (!core || core.lost) return false;
-    if (!configured || canvas.width !== sim.width || canvas.height !== sim.height) {
-      canvas.width = sim.width;
-      canvas.height = sim.height;
-      ctx!.configure({ device: core.device, format: core.format, alphaMode: "premultiplied" });
+    if (
+      !configured ||
+      backCanvas.width !== sim.width ||
+      backCanvas.height !== sim.height ||
+      frontCanvas.width !== sim.width ||
+      frontCanvas.height !== sim.height
+    ) {
+      backCanvas.width = sim.width;
+      backCanvas.height = sim.height;
+      frontCanvas.width = sim.width;
+      frontCanvas.height = sim.height;
+      backCtx!.configure({ device: core.device, format: core.format, alphaMode: "premultiplied" });
+      frontCtx!.configure({ device: core.device, format: core.format, alphaMode: "premultiplied" });
       configured = true;
     }
     try {
       core.uniformF32[0] = sim.width;
       core.uniformF32[1] = sim.height;
       core.device.queue.writeBuffer(core.uniformBuffer, 0, core.uniformF32);
-      if (sim.glowCount > 0) {
-        core.device.queue.writeBuffer(core.glowBuffer, 0, sim.glowBuf, 0, sim.glowCount * 12);
-      }
-      if (sim.foilCount > 0) {
-        core.device.queue.writeBuffer(core.foilBuffer, 0, sim.foilBuf, 0, sim.foilCount * 12);
-      }
+      if (sim.glowBackCount > 0) core.device.queue.writeBuffer(core.glowBackBuffer, 0, sim.glowBackBuf, 0, sim.glowBackCount * 12);
+      if (sim.foilBackCount > 0) core.device.queue.writeBuffer(core.foilBackBuffer, 0, sim.foilBackBuf, 0, sim.foilBackCount * 12);
+      if (sim.glowFrontCount > 0) core.device.queue.writeBuffer(core.glowFrontBuffer, 0, sim.glowFrontBuf, 0, sim.glowFrontCount * 12);
+      if (sim.foilFrontCount > 0) core.device.queue.writeBuffer(core.foilFrontBuffer, 0, sim.foilFrontBuf, 0, sim.foilFrontCount * 12);
+
       const encoder = core.device.createCommandEncoder();
-      const pass = encoder.beginRenderPass({
+
+      // Pass 1：文字后方深黑暗房 + 加速流光 + 柔光耀斑 + 中远景礼花
+      const backPass = encoder.beginRenderPass({
         colorAttachments: [
           {
-            view: ctx!.getCurrentTexture().createView(),
+            view: backCtx!.getCurrentTexture().createView(),
             loadOp: "clear",
             clearValue: { r: 0.027, g: 0.027, b: 0.027, a: 1 },
             storeOp: "store",
           },
         ],
       });
-      if (sim.glowCount > 0) {
-        pass.setPipeline(core.glowPipeline);
-        pass.setBindGroup(0, core.glowBindGroup);
-        pass.setVertexBuffer(0, core.glowBuffer);
-        pass.draw(6, sim.glowCount);
+      if (sim.glowBackCount > 0) {
+        backPass.setPipeline(core.glowPipeline);
+        backPass.setBindGroup(0, core.glowBindGroup);
+        backPass.setVertexBuffer(0, core.glowBackBuffer);
+        backPass.draw(6, sim.glowBackCount);
       }
-      if (sim.foilCount > 0) {
-        pass.setPipeline(core.foilPipeline);
-        pass.setBindGroup(0, core.foilBindGroup);
-        pass.setVertexBuffer(0, core.foilBuffer);
-        pass.draw(6, sim.foilCount);
+      if (sim.foilBackCount > 0) {
+        backPass.setPipeline(core.foilPipeline);
+        backPass.setBindGroup(0, core.foilBindGroup);
+        backPass.setVertexBuffer(0, core.foilBackBuffer);
+        backPass.draw(6, sim.foilBackCount);
       }
-      pass.end();
+      backPass.end();
+
+      // Pass 2：文字前方全透明前景层 + 近景大礼花箔片 + 飞掠星火
+      const frontPass = encoder.beginRenderPass({
+        colorAttachments: [
+          {
+            view: frontCtx!.getCurrentTexture().createView(),
+            loadOp: "clear",
+            clearValue: { r: 0, g: 0, b: 0, a: 0 },
+            storeOp: "store",
+          },
+        ],
+      });
+      if (sim.glowFrontCount > 0) {
+        frontPass.setPipeline(core.glowPipeline);
+        frontPass.setBindGroup(0, core.glowBindGroup);
+        frontPass.setVertexBuffer(0, core.glowFrontBuffer);
+        frontPass.draw(6, sim.glowFrontCount);
+      }
+      if (sim.foilFrontCount > 0) {
+        frontPass.setPipeline(core.foilPipeline);
+        frontPass.setBindGroup(0, core.foilBindGroup);
+        frontPass.setVertexBuffer(0, core.foilFrontBuffer);
+        frontPass.draw(6, sim.foilFrontCount);
+      }
+      frontPass.end();
+
       core.device.queue.submit([encoder.finish()]);
       return true;
     } catch {
@@ -916,24 +1041,34 @@ export function mountGpuFx(canvas: HTMLCanvasElement, enabled: boolean, onShake?
         sim.foils.length = 0;
         sim.sparks.length = 0;
         sim.flashes.length = 0;
-        sim.waves.length = 0;
         sim.momentum = 0;
-        sim.shakeAmp = 0;
-        sim.glowCount = 0;
-        sim.foilCount = 0;
-        onShake?.(0, 0, 0);
+        sim.glowBackCount = 0;
+        sim.foilBackCount = 0;
+        sim.glowFrontCount = 0;
+        sim.foilFrontCount = 0;
         renderOneFrame();
+      } else if (sim.running) {
+        wake();
+      }
+    },
+    setShakeEnabled(next) {
+      sim.shakeEnabled = next;
+      if (!next) {
+        sim.rumbleAmp = 0;
+        sim.shakeAmp = 0;
+        sim.shakeZeroed = true;
+        onShake?.(0, 0, 0);
       } else if (sim.running) {
         wake();
       }
     },
     setRunning(next) {
       sim.running = next;
-      if (next && sim.enabled) wake();
-      else if (sim.hasActivity()) wake();
+      if (!next) sim.runElapsed = 0;
+      if (sim.hasActivity()) wake();
     },
     triggerReveal() {
-      if (!sim.enabled) return;
+      if (!sim.enabled && !sim.shakeEnabled) return;
       sim.burst();
       wake();
     },
@@ -953,19 +1088,27 @@ export function mountGpuFx(canvas: HTMLCanvasElement, enabled: boolean, onShake?
   };
 }
 
-/** Canvas 2D 回退控制器：完整运行同一套三连环礼花炮、加色辉光与镜头震动。 */
-export function mountCanvas2dFx(canvas: HTMLCanvasElement, enabled: boolean, onShake?: ShakeCallback): FxController {
-  const ctx = canvas.getContext("2d");
+/** Canvas 2D 回退控制器：完整运行同一套前后双层景深礼花、慢热加速与独立震动。 */
+export function mountCanvas2dFx(
+  backCanvas: HTMLCanvasElement,
+  frontCanvas: HTMLCanvasElement,
+  enabled: boolean,
+  shakeEnabled: boolean,
+  onShake?: ShakeCallback,
+): FxController {
+  const backCtx = backCanvas.getContext("2d");
+  const frontCtx = frontCanvas.getContext("2d");
   const sim = new CelebrationSim();
   sim.enabled = enabled;
+  sim.shakeEnabled = shakeEnabled;
   sim.reduced = typeof window !== "undefined" && Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
-  sim.width = Math.max(2, canvas.width || 640);
-  sim.height = Math.max(2, canvas.height || 360);
+  sim.width = Math.max(2, backCanvas.width || 640);
+  sim.height = Math.max(2, backCanvas.height || 360);
   let disposed = false;
   let rafId = 0;
   let lastTs = performance.now();
 
-  function drawBuffer(buf: Float32Array, count: number, additive: boolean) {
+  function drawBuffer(ctx: CanvasRenderingContext2D | null, buf: Float32Array, count: number, additive: boolean) {
     if (!ctx || !count) return;
     ctx.save();
     ctx.globalCompositeOperation = additive ? "lighter" : "source-over";
@@ -1016,7 +1159,7 @@ export function mountCanvas2dFx(canvas: HTMLCanvasElement, enabled: boolean, onS
         ctx.beginPath();
         ctx.arc(0, 0, rad, 0, Math.PI * 2);
         ctx.fill();
-      } else if (shape < 4.5) {
+      } else {
         const rad = Math.max(1, hw);
         const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, rad);
         grad.addColorStop(0, `rgba(${r},${g},${b},${alpha.toFixed(3)})`);
@@ -1025,12 +1168,6 @@ export function mountCanvas2dFx(canvas: HTMLCanvasElement, enabled: boolean, onS
         ctx.beginPath();
         ctx.arc(0, 0, rad, 0, Math.PI * 2);
         ctx.fill();
-      } else {
-        ctx.strokeStyle = `rgba(${r},${g},${b},${alpha.toFixed(3)})`;
-        ctx.lineWidth = Math.max(1.5, sim.dpr * 2);
-        ctx.beginPath();
-        ctx.arc(0, 0, Math.max(1, hw * 0.92), 0, Math.PI * 2);
-        ctx.stroke();
       }
       ctx.restore();
     }
@@ -1038,15 +1175,25 @@ export function mountCanvas2dFx(canvas: HTMLCanvasElement, enabled: boolean, onS
   }
 
   function renderOneFrame() {
-    if (!ctx) return;
-    if (canvas.width !== sim.width || canvas.height !== sim.height) {
-      canvas.width = sim.width;
-      canvas.height = sim.height;
+    if (backCanvas.width !== sim.width || backCanvas.height !== sim.height) {
+      backCanvas.width = sim.width;
+      backCanvas.height = sim.height;
     }
-    ctx.fillStyle = "#070707";
-    ctx.fillRect(0, 0, sim.width, sim.height);
-    drawBuffer(sim.glowBuf, sim.glowCount, true);
-    drawBuffer(sim.foilBuf, sim.foilCount, false);
+    if (frontCanvas.width !== sim.width || frontCanvas.height !== sim.height) {
+      frontCanvas.width = sim.width;
+      frontCanvas.height = sim.height;
+    }
+    if (backCtx) {
+      backCtx.fillStyle = "#070707";
+      backCtx.fillRect(0, 0, sim.width, sim.height);
+      drawBuffer(backCtx, sim.glowBackBuf, sim.glowBackCount, true);
+      drawBuffer(backCtx, sim.foilBackBuf, sim.foilBackCount, false);
+    }
+    if (frontCtx) {
+      frontCtx.clearRect(0, 0, sim.width, sim.height);
+      drawBuffer(frontCtx, sim.glowFrontBuf, sim.glowFrontCount, true);
+      drawBuffer(frontCtx, sim.foilFrontBuf, sim.foilFrontCount, false);
+    }
   }
 
   function loop(now: number) {
@@ -1074,24 +1221,34 @@ export function mountCanvas2dFx(canvas: HTMLCanvasElement, enabled: boolean, onS
         sim.foils.length = 0;
         sim.sparks.length = 0;
         sim.flashes.length = 0;
-        sim.waves.length = 0;
         sim.momentum = 0;
-        sim.shakeAmp = 0;
-        sim.glowCount = 0;
-        sim.foilCount = 0;
-        onShake?.(0, 0, 0);
+        sim.glowBackCount = 0;
+        sim.foilBackCount = 0;
+        sim.glowFrontCount = 0;
+        sim.foilFrontCount = 0;
         renderOneFrame();
+      } else if (sim.running) {
+        wake();
+      }
+    },
+    setShakeEnabled(next) {
+      sim.shakeEnabled = next;
+      if (!next) {
+        sim.rumbleAmp = 0;
+        sim.shakeAmp = 0;
+        sim.shakeZeroed = true;
+        onShake?.(0, 0, 0);
       } else if (sim.running) {
         wake();
       }
     },
     setRunning(next) {
       sim.running = next;
-      if (next && sim.enabled) wake();
-      else if (sim.hasActivity()) wake();
+      if (!next) sim.runElapsed = 0;
+      if (sim.hasActivity()) wake();
     },
     triggerReveal() {
-      if (!sim.enabled) return;
+      if (!sim.enabled && !sim.shakeEnabled) return;
       sim.burst();
       wake();
     },

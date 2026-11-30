@@ -87,9 +87,10 @@ test("支持多工作表 Excel 导入解析、导入旁生成号码浮层、单�
   await popover.getByRole("button", { name: "替换名单" }).click();
   await expect(page.locator("#picker-names")).toHaveValue("A-1\nA-2\nA-3\nA-4\nA-5");
 
-  // 3. 设置页查看礼花动效开关并抽取一次
+  // 3. 设置页查看礼花动效与独立界面震动开关并抽取一次
   await page.getByRole("tab", { name: "设置" }).click();
   await expect(page.getByRole("switch", { name: "礼花与加速动效" })).toBeChecked();
+  await expect(page.getByRole("switch", { name: "界面震动" })).toBeChecked();
   await page.getByRole("button", { name: "开始抽取" }).click();
   await page.getByRole("button", { name: "停下" }).click();
   await expect(page.getByLabel("已抽到").getByText(/^A-[1-5]$/)).toHaveCount(1);

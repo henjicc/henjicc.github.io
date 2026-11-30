@@ -60,7 +60,7 @@ export function Controls({
   onReset: () => void;
 }) {
   const mobile = useIsMobile();
-  const { noRepeat, intervalMs, fontScale, fxEnabled } = useSettings();
+  const { noRepeat, intervalMs, fontScale, fxEnabled, shakeEnabled } = useSettings();
   const { namesText, picked } = useSession();
   const [tab, setTab] = useState<TabId>("roster");
   const fileRef = useRef<HTMLInputElement>(null);
@@ -201,6 +201,7 @@ export function Controls({
           <>
             <ControlGroup title="舞台动效与显示">
               <Switch label="礼花与加速动效" checked={fxEnabled} onCheckedChange={(v) => useSettings.setState({ fxEnabled: v })} />
+              <Switch label="界面震动" checked={shakeEnabled} onCheckedChange={(v) => useSettings.setState({ shakeEnabled: v })} />
               <Slider label="文字大小" min={50} max={200} step={10} unit="%" value={fontScale} onValueChange={(v) => useSettings.setState({ fontScale: v })} />
               <RenderEngineRow onReset={onReset} />
             </ControlGroup>

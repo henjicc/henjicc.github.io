@@ -13,6 +13,7 @@ export const DEFAULT_SETTINGS = {
   intervalMs: 70,
   fontScale: 100,
   fxEnabled: true,
+  shakeEnabled: true,
 };
 export type Settings = typeof DEFAULT_SETTINGS;
 
@@ -20,7 +21,7 @@ export type Settings = typeof DEFAULT_SETTINGS;
 export const useSettings = create<Settings>()(
   persist(() => ({ ...DEFAULT_SETTINGS }), {
     name: "settings",
-    version: 3,
+    version: 4,
     storage: toolStorage<Settings>(meta.id, "settings"),
     merge: (persisted, current) => {
       const p = (persisted ?? {}) as Partial<Settings>;
@@ -30,6 +31,7 @@ export const useSettings = create<Settings>()(
         intervalMs: typeof p.intervalMs === "number" && Number.isFinite(p.intervalMs) ? Math.min(150, Math.max(30, p.intervalMs)) : current.intervalMs,
         fontScale: typeof p.fontScale === "number" && Number.isFinite(p.fontScale) ? Math.min(200, Math.max(50, p.fontScale)) : current.fontScale,
         fxEnabled: typeof p.fxEnabled === "boolean" ? p.fxEnabled : current.fxEnabled,
+        shakeEnabled: typeof p.shakeEnabled === "boolean" ? p.shakeEnabled : current.shakeEnabled,
       };
     },
   }),

@@ -42,8 +42,8 @@
   --shadow-glow: 0 8px 28px rgba(6, 182, 255, 0.26);
   --inner-light: inset 0 1px 0 rgba(255, 255, 255, 0.06);
 
-  --font-sans: MiSans, "HarmonyOS Sans SC", "PingFang SC", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
-  --font-num: MiSans, "HarmonyOS Sans SC", "PingFang SC", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+  --font-sans: "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --font-num: "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
   /* 16:9 屏幕流式尺度：1440p 保持克制，1080p 与 4K 100% 缩放按视口自然舒展 */
   --type-hero-size: clamp(50px, 5.2vw, 152px);
   --type-hero-leading: 1.03;

@@ -42,7 +42,7 @@ export function AboutPage({ profile }: { profile: VideosFile["profile"] }) {
             ))}
           </div>
         </section>
-        {/* LGPL 要求注明用到的库和它的许可证、给出源码地址；MiSans 的许可要求注明字体 */}
+        {/* LGPL 要求注明用到的库和它的许可证、给出源码地址 */}
         <section className="grid gap-2 border-t border-line pt-6 text-caption text-ink-muted">
           <h2 className="m-0 text-ui font-semibold text-ink">开源许可</h2>
           <p className="m-0">
@@ -52,7 +52,6 @@ export function AboutPage({ profile }: { profile: VideosFile["profile"] }) {
             </a>
             （LGPL-3.0）读取 HEIC 照片。
           </p>
-          <p className="m-0">全站字体是小米的 MiSans。</p>
         </section>
       </div>
     </div>

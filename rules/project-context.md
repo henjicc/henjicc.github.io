@@ -32,7 +32,7 @@ template_version: 27
 - 代码里的 `src/design/tokens.css` 是令牌的唯一数值来源。
 - 用户已否决、不要再出现的样式：
   - 切角（45° 斜切的角）和直角。所有元素统一用圆角，开关是圆润的轨道配圆形滑块（2026-11-24）。
-  - 带切角造型的数字字体（曾用 Chakra Petch）。全站只用 MiSans，数字开等宽（2026-11-24）。
+  - 带切角造型的数字字体（曾用 Chakra Petch）。全站使用系统原生无衬线字体，数字开等宽，不自托管 Web 字体（2026-11-30 移除 MiSans 包）。
   - 偏绿的深黑/灰绿底色与绿色环境光（2026-11-30）。深色底统一用纯粹的中性黑白灰。
 - 新的设计草稿和交互原型直接走 AI 环境内置的原型预览 / Artifact，不在本机另建 HTML 草稿文件（旧的本机草稿保留在已忽略的 `.local/design/`，不进仓库）。
 
@@ -58,7 +58,7 @@ template_version: 27
 - **推送 `main` 就是上线。** Cloudflare Pages 会自动构建并发布 `main`，所以推送前要用户确认（见下方协作例外）。
 - 只有构建产物 `build/client` 会被公开访问，仓库根目录的文件不再直接发布。要随网站发布的静态文件放 `public/`。
 - B 站图床（`i*.hdslb.com`）对带第三方 Referer 的请求返回 403，封面和头像的 `<img>` 必须 `referrerpolicy="no-referrer"`（`VideoCard` 已写死）。
-- 首页首屏脚本预算 gzip 145KB（开发方案第 11 节），`build:web` 最后由 `scripts/home-budget.ts` 检查，超了构建失败。2026-11-24 实测：隐藏视频时 142.2KB，打开视频 144.6KB，余量很小：大块数据走路由 `loader`，重的代码按需加载。字体的 `@font-face` 规则让全站 CSS 约 450KB（gzip 约 150KB，Cloudflare 的 brotli 更小）。
+- 首页首屏脚本预算 gzip 145KB（开发方案第 11 节），`build:web` 最后由 `scripts/home-budget.ts` 检查，超了构建失败。大块数据走路由 `loader`，重的代码按需加载。
 - 浏览器本地存储按域名隔开。工具从子域名搬到主站后，访客在旧地址存的设置不会带过来。随机抽取在同一域名下，新版第一次打开时经 `platform.storage.legacy` 导入旧版的 `namePickerData` 名单（旧键不动）。
 - 旧随机抽取注册过缓存优先的 Service Worker。`public/tools/random-picker/service-worker.js` 是它的自毁版本，只进网站构建；2026-11-24 上线，至少保留几个月再删。
 - **TOY 和网站不是同一种运行环境**（依据官方文档，2026-11-24）：页面跑在 `/toy/<路径>/` 下，只能用相对路径；路由用哈希模式（`#/xxx`，官方推荐），分享深链只能带 query；只发布白名单后缀的文件（`.avif`、`.txt`、`.map` 等会被过滤）；当前账号包体上限 140MB。B 站内跳转、存相册、分享、设置记忆都走官方 SDK。所以页面和工具不能直接用 `window.open`、`localStorage`、`location`，统一走平台适配层（见开发方案第 3 节）。TOY 是否和 B 站主站同源还没在 App 里实测，实测前不往 TOY 的本地存储里放任何密钥。
@@ -70,6 +70,7 @@ template_version: 27
 
 ## 运行与验证
 
+- 长期开发服务（用户确认，2026-11-30）：改版迭代期间默认在本地启动 `npm run dev -- --port 5174 --strictPort`（http://localhost:5174/）供用户随时实时预览，确认效果后再推送 `main` 部署上线，不再每次改完都直接部署。
 - 先 `npm install`（Node ≥ 22.22；`.node-version` 写的是 24；Cloudflare Pages 用环境变量 `NODE_VERSION=24`）。命令：
   - `npm run dev`：本地开发网站（React Router 开发服务器）。
   - `npm run build:web`：构建网站到 `build/client/`（每个页面预渲染成 HTML，另生成 Cloudflare Pages 用的 `404.html`）；`npm run preview` 在 http://localhost:4173/ 预览构建结果。只有 Cloudflare Pages 上（`CF_PAGES=1`）会先拉取视频数据，本地构建不改快照。

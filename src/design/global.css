@@ -1,14 +1,6 @@
 /* Tailwind 入口：把纯黑灰白夜色令牌映射成工具类，外加少量组件共用的样式和动效。数值只来自 tokens.css。 */
 @import "tailwindcss" source("../");
 @import "./tokens.css";
-/*
- * MiSans 自托管（npm 包 misans：按小米官方切片范围拆成带 unicode-range 的 woff2，浏览器只下载页面上出现的字所在的分片）。
- * 只引设计用到的字重：400 正文、500 ui、600 Demibold、700 Bold。
- */
-@import "misans/lib/Normal/MiSans-Regular.min.css";
-@import "misans/lib/Normal/MiSans-Medium.min.css";
-@import "misans/lib/Normal/MiSans-Demibold.min.css";
-@import "misans/lib/Normal/MiSans-Bold.min.css";
 
 /* 去掉 Tailwind 自带、设计令牌里没有的刻度，业务代码只能用统一的颜色、字号和阴影。 */
 @theme {

@@ -20,14 +20,19 @@ export type PrimaryAction = {
   hotkey?: PrimaryHotkey;
 };
 
+export type StageContext = {
+  fullscreen: boolean;
+  toggleFullscreen: () => void;
+};
+
 export type ToolShellProps = {
   tool: Pick<ToolMeta, "id" | "name" | "icon" | "local">;
   /** 控制栏：一组 <ControlGroup>。桌面在左侧 320px 的栏里，手机在底部抽屉里。 */
   controls: ReactNode;
   /** 手机抽屉收起时露出的一行摘要，如“名单 10 人 · 已抽 1 人”。 */
   summary: ReactNode;
-  /** 舞台：工具的主画面。 */
-  stage: ReactNode;
+  /** 舞台：工具的主画面（可传 render-prop 以直接拿全屏状态与切换函数）。 */
+  stage: ReactNode | ((ctx: StageContext) => ReactNode);
   /** 桌面操作栏左侧的状态（文件名、尺寸、数量），用 timecode 字号。 */
   status?: ReactNode;
   /** 主按钮左边的次要按钮。 */
@@ -44,6 +49,12 @@ export type ToolShellProps = {
   ready?: boolean;
   /** 桌面端将主操作与重置移至顶栏右上角，取消右侧底栏，把全部纵向空间留给画布。 */
   headerToolbar?: boolean;
+  /** 桌面端隐藏底栏，由工具舞台自行放置居中主操作与全屏按钮。 */
+  hideBottomBar?: boolean;
+  /** 隐藏左侧栏底部的“处理都在你的浏览器里，文件不会上传”提示。 */
+  hidePrivacyNote?: boolean;
+  /** 舞台画布全出血贴边，不加外围留白（适合 WebGPU 满屏特效舞台）。 */
+  flushStage?: boolean;
   /** 左侧参数栏自带顶部分类条时设为 true，取消外层 padding 让分类条贴顶对齐。 */
   flushControls?: boolean;
 };

@@ -1,6 +1,6 @@
 // “生成号码”：按起止和步长生成一串号码当名单，常用于按学号点名。
 
-export type NumberRange = { start: number; end: number; step: number; padZero: boolean };
+export type NumberRange = { start: number; end: number; step: number; padZero: boolean; prefix?: string; suffix?: string };
 
 /** 一次最多生成这么多个，防止手滑填了很大的结束值把页面卡住。 */
 export const MAX_NUMBERS = 2000;
@@ -23,11 +23,12 @@ export function validateRange({ start, end, step }: NumberRange): RangeErrors {
 export function generateNumbers(range: NumberRange): string[] {
   const errors = validateRange(range);
   if (Object.keys(errors).length) return [];
-  const { start, end, step, padZero } = range;
+  const { start, end, step, padZero, prefix = "", suffix = "" } = range;
   const width = padZero ? String(Math.abs(end)).length : 0;
   const out: string[] = [];
   for (let n = start; n <= end; n += step) {
-    out.push(padZero && n >= 0 ? String(n).padStart(width, "0") : String(n));
+    const core = padZero && n >= 0 ? String(n).padStart(width, "0") : String(n);
+    out.push(`${prefix}${core}${suffix}`);
   }
   return out;
 }

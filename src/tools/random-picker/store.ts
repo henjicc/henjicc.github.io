@@ -2,21 +2,39 @@ import { create } from "zustand";
 import { persist, type PersistStorage } from "zustand/middleware";
 import { platform } from "~/platform";
 import { toolStorage } from "~/shell/tool/persist";
+import { isEffectId, type EffectId } from "./gpu-fx";
 import { LEGACY_KEY, legacyNamesText } from "./logic/legacy";
 import meta from "./meta";
 
 // 示例名单：第一次打开就能直接点“开始抽取”看效果。名字是编的。
 export const SAMPLE_NAMES = "林小雾\n周一\n陈天光\n许晨\n白鹿\n江北\n沈一舟\n夏至\n顾言\n宋知秋";
 
-export const DEFAULT_SETTINGS = { noRepeat: true, intervalMs: 70, fontScale: 100 };
-type Settings = typeof DEFAULT_SETTINGS;
+export const DEFAULT_SETTINGS = {
+  noRepeat: true,
+  intervalMs: 70,
+  fontScale: 100,
+  effect: "orbital" as EffectId,
+  drumView: true,
+};
+export type Settings = typeof DEFAULT_SETTINGS;
 
 /** 小设置：TOY 上存 B 站云存储。 */
 export const useSettings = create<Settings>()(
   persist(() => ({ ...DEFAULT_SETTINGS }), {
     name: "settings",
-    version: 1,
+    version: 2,
     storage: toolStorage<Settings>(meta.id, "settings"),
+    merge: (persisted, current) => {
+      const p = (persisted ?? {}) as Partial<Settings>;
+      return {
+        ...current,
+        noRepeat: typeof p.noRepeat === "boolean" ? p.noRepeat : current.noRepeat,
+        intervalMs: typeof p.intervalMs === "number" && Number.isFinite(p.intervalMs) ? Math.min(150, Math.max(30, p.intervalMs)) : current.intervalMs,
+        fontScale: typeof p.fontScale === "number" && Number.isFinite(p.fontScale) ? Math.min(200, Math.max(50, p.fontScale)) : current.fontScale,
+        effect: isEffectId(p.effect) ? p.effect : current.effect,
+        drumView: typeof p.drumView === "boolean" ? p.drumView : current.drumView,
+      };
+    },
   }),
 );
 

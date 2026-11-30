@@ -34,6 +34,9 @@ export function DesktopToolLayout({ setStage, ...p }: ToolLayoutProps) {
     </Button>
   );
 
+  const noBottomBar = Boolean(p.headerToolbar || p.hideBottomBar);
+  const renderedStage = typeof p.stage === "function" ? p.stage({ fullscreen: p.fullscreen, toggleFullscreen: p.toggleFullscreen }) : p.stage;
+
   return (
     <div
       data-immersive={p.fullscreen || undefined}
@@ -66,37 +69,44 @@ export function DesktopToolLayout({ setStage, ...p }: ToolLayoutProps) {
         {p.flushControls ? (
           <>
             <div className="flex min-h-0 flex-1 flex-col overflow-hidden">{p.controls}</div>
-            <div className="flex-none border-t border-line px-6 py-3">
-              <p className="m-0 text-micro text-ink-faint">{privacyNote(p.tool)}</p>
-            </div>
+            {p.hidePrivacyNote ? null : (
+              <div className="flex-none border-t border-line px-6 py-3">
+                <p className="m-0 text-micro text-ink-faint">{privacyNote(p.tool)}</p>
+              </div>
+            )}
           </>
         ) : (
           <>
             {p.controls}
-            <div className="mt-auto grid justify-items-start gap-2.5 border-t border-line pt-4">
-              {p.onReset ? (
-                <Button variant="ghost" size="sm" className="-ml-2.5" onClick={p.onReset}>
-                  <RotateCcw aria-hidden />
-                  恢复默认
-                </Button>
-              ) : null}
-              <p className="m-0 text-micro text-ink-faint">{privacyNote(p.tool)}</p>
-            </div>
+            {p.onReset || !p.hidePrivacyNote ? (
+              <div className="mt-auto grid justify-items-start gap-2.5 border-t border-line pt-4">
+                {p.onReset ? (
+                  <Button variant="ghost" size="sm" className="-ml-2.5" onClick={p.onReset}>
+                    <RotateCcw aria-hidden />
+                    恢复默认
+                  </Button>
+                ) : null}
+                {p.hidePrivacyNote ? null : <p className="m-0 text-micro text-ink-faint">{privacyNote(p.tool)}</p>}
+              </div>
+            ) : null}
           </>
         )}
       </aside>
 
-      <section aria-label={p.tool.name} className={cn("grid min-h-0", p.headerToolbar ? "grid-rows-[minmax(0,1fr)]" : "grid-rows-[minmax(0,1fr)_auto]")}>
+      <section aria-label={p.tool.name} className={cn("grid min-h-0", noBottomBar ? "grid-rows-[minmax(0,1fr)]" : "grid-rows-[minmax(0,1fr)_auto]")}>
         <h1 className="sr-only">{p.tool.name}</h1>
         <div
           ref={setStage}
           tabIndex={-1}
           data-over={p.dragOver ?? false}
-          className="vf grid min-h-0 place-items-center overflow-hidden bg-[#070707] p-7 outline-none [--vf-inset:18px] lg:p-9"
+          className={cn(
+            "vf grid min-h-0 place-items-center overflow-hidden bg-[#070707] outline-none [--vf-inset:18px]",
+            p.flushStage ? "p-0" : "p-7 lg:p-9",
+          )}
         >
-          {ready ? p.stage : null}
+          {ready ? renderedStage : null}
         </div>
-        {p.headerToolbar ? null : (
+        {noBottomBar ? null : (
           <div className="flex min-h-16 items-center gap-4 border-t border-line bg-[#0b0b0b] px-6">
             {/* 全屏放在操作栏最左边的固定位置，常态无底色 */}
             {p.immersive ? (

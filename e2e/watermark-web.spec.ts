@@ -160,9 +160,15 @@ test("画布直拖无顶部偏移浮窗，滚轮缩放与 Shift+滚轮旋转生�
   await page.locator("input[type=file][multiple]").setInputFiles(await syntheticPng(page, "直拖.png", 800, 500, 200));
   const canvas = page.getByRole("img", { name: "预览：直拖.png" });
   await expect(canvas).toBeVisible();
-  const box = (await canvas.boundingBox())!;
-  const cx = box.x + box.width / 2;
-  const cy = box.y + box.height / 2;
+  let box: { x: number; y: number; width: number; height: number } | null = null;
+  await expect
+    .poll(async () => {
+      box = await canvas.boundingBox();
+      return box !== null && box.width > 0;
+    })
+    .toBe(true);
+  const cx = box!.x + box!.width / 2;
+  const cy = box!.y + box!.height / 2;
 
   // 拖动水印期间不出现顶部数值浮窗
   await page.mouse.move(cx, cy);

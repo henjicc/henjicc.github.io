@@ -51,6 +51,8 @@ export function MobileToolLayout({ setStage, ...p }: ToolLayoutProps) {
     else if (toolsHome) void navigate(toolsHome);
   }
 
+  const renderedStage = typeof p.stage === "function" ? p.stage({ fullscreen: p.fullscreen, toggleFullscreen: p.toggleFullscreen }) : p.stage;
+
   return (
     <div className="fixed inset-0 z-40 grid grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden bg-ground text-ink">
       <header className="flex h-[calc(52px+env(safe-area-inset-top))] items-center gap-2.5 border-b border-line bg-surface px-2 pt-[env(safe-area-inset-top)]">
@@ -79,24 +81,26 @@ export function MobileToolLayout({ setStage, ...p }: ToolLayoutProps) {
           data-over={p.dragOver ?? false}
           onClick={() => sheetOpen && setSheetOpen(false)}
           style={{ bottom: p.fullscreen ? 0 : SHEET_PEEK }}
-          className="vf absolute inset-x-0 top-0 grid overflow-hidden p-6 outline-none [--vf-corner:24px] [--vf-inset:14px]"
+          className={cn("vf absolute inset-x-0 top-0 grid overflow-hidden outline-none [--vf-corner:24px] [--vf-inset:14px]", p.flushStage ? "p-0" : "p-6")}
         >
           <div style={fit} className="grid min-h-0 min-w-0 place-items-center transition-transform duration-(--dur-gentle) ease-out">
-            {ready ? p.stage : null}
+            {ready ? renderedStage : null}
           </div>
         </section>
         {p.fullscreen ? null : (
           <BottomSheet open={sheetOpen} onOpenChange={setSheetOpen} onCoverChange={setCover} summary={ready ? p.summary : null}>
             <div className={cn("grid content-start gap-6", !ready && "invisible")}>{p.controls}</div>
-            <div className="grid justify-items-start gap-3 border-t border-line pt-4">
-              {p.onReset ? (
-                <Button variant="ghost" size="sm" onClick={p.onReset}>
-                  <RotateCcw aria-hidden />
-                  恢复默认
-                </Button>
-              ) : null}
-              <p className="m-0 text-caption text-ink-muted">{privacyNote(p.tool)}</p>
-            </div>
+            {p.onReset || !p.hidePrivacyNote ? (
+              <div className="grid justify-items-start gap-3 border-t border-line pt-4">
+                {p.onReset ? (
+                  <Button variant="ghost" size="sm" onClick={p.onReset}>
+                    <RotateCcw aria-hidden />
+                    恢复默认
+                  </Button>
+                ) : null}
+                {p.hidePrivacyNote ? null : <p className="m-0 text-caption text-ink-muted">{privacyNote(p.tool)}</p>}
+              </div>
+            ) : null}
           </BottomSheet>
         )}
       </div>

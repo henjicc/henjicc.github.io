@@ -232,9 +232,11 @@ test("工具页点“切换工具”原地展开仅搜工具的下拉面板并�
   await expect(popover).toBeHidden();
 });
 
-test("工具页脚写明文件去哪", async ({ page }) => {
-  await page.goto("/tools/random-picker/");
+test("工具页脚按需写明文件去哪", async ({ page }) => {
+  await page.goto("/tools/watermark/");
   await expect(page.getByText("处理都在你的浏览器里，文件不会上传")).toHaveCount(1);
+  await page.goto("/tools/random-picker/");
+  await expect(page.getByText("处理都在你的浏览器里，文件不会上传")).toHaveCount(0);
   await page.goto("/tools/batch-text/");
   await expect(page.getByText("文件内容会发送到你配置的接口")).toHaveCount(1);
   await expect(page.getByText("处理都在你的浏览器里，文件不会上传")).toHaveCount(0);

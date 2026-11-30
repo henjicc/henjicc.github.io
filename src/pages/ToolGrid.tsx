@@ -7,19 +7,13 @@ import { cn } from "~/ui/lib/utils";
 import { ToolCard } from "~/ui/tool-card";
 import { sceneUrl } from "./scene";
 
-const WM_CORNERS = [
-  "top-2.5 left-2.5 border-t border-l group-hover:translate-x-1 group-hover:translate-y-1",
-  "top-2.5 right-2.5 border-t border-r group-hover:-translate-x-1 group-hover:translate-y-1",
-  "bottom-2.5 left-2.5 border-b border-l group-hover:translate-x-1 group-hover:-translate-y-1",
-  "right-2.5 bottom-2.5 border-r border-b group-hover:-translate-x-1 group-hover:-translate-y-1",
-] as const;
+const WM_FOUR = [1, 2, 3, 4] as const;
+const WM_TILES = Array.from({ length: 25 }, (_, i) => i);
 
-const WM_DOTS = ["-top-0.5 -left-0.5", "-top-0.5 -right-0.5", "-bottom-0.5 -left-0.5", "-right-0.5 -bottom-0.5"] as const;
-
-/** 加个水印微场景：默认静置在暗房画布右下角；悬停时浮现选中框，模拟真实拖移、滚轮微缩放与轻微旋转落定（约 1.35s）。 */
+/** 加个水印微场景：默认静置右下角；悬停时浮现选中框将水印拖至居中并斜转，随即以中心为原点一下铺满全屏平铺水印，并微调不透明度落定（约 1.85s）。 */
 function WatermarkStage() {
   return (
-    <div className="relative z-1 aspect-16/10 w-[82%] overflow-hidden rounded-sm bg-ground shadow-[0_14px_34px_rgba(0,0,0,0.55)] ring-1 ring-line-strong">
+    <div className="card-wm-stage relative z-1 aspect-16/10 w-[82%] overflow-hidden rounded-sm bg-ground shadow-[0_14px_34px_rgba(0,0,0,0.55)] ring-1 ring-line-strong">
       <img
         src={sceneUrl}
         alt=""
@@ -28,17 +22,18 @@ function WatermarkStage() {
         className="h-full w-full object-cover object-[center_34%] transition-[scale] duration-(--dur-scene) ease-out group-hover:scale-[1.04]"
       />
       <div aria-hidden className="absolute inset-0 bg-gradient-to-b from-[rgba(9,9,9,0.12)] to-[rgba(9,9,9,0.58)]" />
-      {WM_CORNERS.map((cls, i) => (
-        <span
-          key={i}
-          aria-hidden
-          className={cn("pointer-events-none absolute size-2.5 border-[rgba(255,255,255,0.34)] transition-[translate,border-color] duration-(--dur-gentle) ease-out group-hover:border-on-scene/85", cls)}
-        />
+      <div aria-hidden className="card-wm-tile">
+        {WM_TILES.map((n) => (
+          <span key={n}>痕继痕迹</span>
+        ))}
+      </div>
+      {WM_FOUR.map((n) => (
+        <span key={n} aria-hidden className={`card-wm-c card-wm-c${n}`} />
       ))}
       <span className="card-wm-drag">
         <span aria-hidden className="card-wm-box">
-          {WM_DOTS.map((pos, i) => (
-            <i key={i} className={cn("absolute size-1 rounded-full bg-on-scene", pos)} />
+          {WM_FOUR.map((n) => (
+            <i key={n} />
           ))}
         </span>
         痕继痕迹

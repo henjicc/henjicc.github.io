@@ -535,34 +535,74 @@
   }
 }
 
-/* 首页工具卡微场景：默认静止，悬停时播放一段简短逼真的实机微演示（1.35s~1.45s 播完即定格） */
+/* 首页工具卡微场景：默认静止，悬停时播放一段简短逼真的实机微演示（约 1.35s~1.85s 播完即定格） */
 @keyframes card-wm-drag {
   0% {
-    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+    opacity: 0.92;
+    transform: translate3d(33cqw, 22cqw, 0) scale(1) rotate(0deg);
   }
-  22% {
-    transform: translate3d(-12px, -18px, 0) scale(1.06) rotate(-3deg);
+  20% {
+    opacity: 1;
+    transform: translate3d(17cqw, 10cqw, 0) scale(1.06) rotate(-9deg);
   }
-  62% {
-    transform: translate3d(-58px, -44px, 0) scale(1.16) rotate(-7deg);
+  42% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1.04) rotate(-20deg);
   }
-  84% {
-    transform: translate3d(-44px, -36px, 0) scale(1.08) rotate(-4deg);
+  48% {
+    opacity: 0.92;
+    transform: translate3d(0, 0, 0) scale(0.92) rotate(-20deg);
   }
+  55%,
   100% {
-    transform: translate3d(-46px, -37px, 0) scale(1.1) rotate(-4deg);
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(0.92) rotate(-20deg);
   }
 }
 @keyframes card-wm-box {
   0% {
     opacity: 0;
   }
-  14%,
-  78% {
+  8%,
+  42% {
     opacity: 1;
   }
+  49%,
   100% {
     opacity: 0;
+  }
+}
+@keyframes card-wm-tile {
+  0%,
+  45% {
+    opacity: 0;
+    clip-path: circle(7% at 50% 50%);
+    transform: rotate(-20deg) translate3d(0, 0, 0) scale(0.9);
+  }
+  51% {
+    opacity: 0.8;
+    clip-path: circle(24% at 50% 50%);
+    transform: rotate(-20deg) translate3d(0, 0, 0) scale(1.02);
+  }
+  64% {
+    opacity: 0.78;
+    clip-path: circle(88% at 50% 50%);
+    transform: rotate(-20deg) translate3d(0, 0, 0) scale(1);
+  }
+  80% {
+    opacity: 0.14;
+    clip-path: circle(88% at 50% 50%);
+    transform: rotate(-20deg) translate3d(-10px, 4px, 0) scale(1.02);
+  }
+  93% {
+    opacity: 0.34;
+    clip-path: circle(88% at 50% 50%);
+    transform: rotate(-20deg) translate3d(-6px, 2px, 0) scale(1);
+  }
+  100% {
+    opacity: 0.3;
+    clip-path: circle(88% at 50% 50%);
+    transform: rotate(-20deg) translate3d(-6px, 2px, 0) scale(1);
   }
 }
 @keyframes card-rp-roll {
@@ -734,18 +774,73 @@
   }
 }
 
+.card-wm-stage {
+  container-type: inline-size;
+}
+.card-wm-c {
+  pointer-events: none;
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border-color: rgb(255 255 255 / 0.34);
+  transition:
+    translate var(--dur-gentle) var(--ease-out),
+    border-color var(--dur-gentle) var(--ease-out);
+}
+.group:hover .card-wm-c {
+  border-color: rgb(255 255 255 / 0.85);
+}
+.card-wm-c1 {
+  top: 10px;
+  left: 10px;
+  border-top-width: 1px;
+  border-left-width: 1px;
+}
+.card-wm-c2 {
+  top: 10px;
+  right: 10px;
+  border-top-width: 1px;
+  border-right-width: 1px;
+}
+.card-wm-c3 {
+  bottom: 10px;
+  left: 10px;
+  border-bottom-width: 1px;
+  border-left-width: 1px;
+}
+.card-wm-c4 {
+  right: 10px;
+  bottom: 10px;
+  border-right-width: 1px;
+  border-bottom-width: 1px;
+}
+.group:hover .card-wm-c1 {
+  translate: 4px 4px;
+}
+.group:hover .card-wm-c2 {
+  translate: -4px 4px;
+}
+.group:hover .card-wm-c3 {
+  translate: 4px -4px;
+}
+.group:hover .card-wm-c4 {
+  translate: -4px -4px;
+}
 .card-wm-drag {
   position: absolute;
-  right: 14px;
-  bottom: 12px;
+  inset: 0;
+  margin: auto;
+  width: fit-content;
+  height: fit-content;
   display: inline-flex;
   align-items: center;
   padding: 2px 6px;
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.06em;
-  color: rgb(255 255 255 / 0.9);
+  color: rgb(255 255 255 / 0.92);
   text-shadow: 0 2px 10px rgb(0 0 0 / 0.68);
+  transform: translate3d(33cqw, 22cqw, 0);
 }
 .card-wm-box {
   pointer-events: none;
@@ -755,6 +850,54 @@
   border: 1px solid color-mix(in srgb, var(--sky) 80%, transparent);
   background: color-mix(in srgb, var(--sky) 10%, transparent);
   opacity: 0;
+}
+.card-wm-box > i {
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  border-radius: 9999px;
+  background: var(--on-scene);
+}
+.card-wm-box > i:nth-child(1) {
+  top: -2px;
+  left: -2px;
+}
+.card-wm-box > i:nth-child(2) {
+  top: -2px;
+  right: -2px;
+}
+.card-wm-box > i:nth-child(3) {
+  bottom: -2px;
+  left: -2px;
+}
+.card-wm-box > i:nth-child(4) {
+  right: -2px;
+  bottom: -2px;
+}
+.card-wm-tile {
+  pointer-events: none;
+  position: absolute;
+  inset: -34% -28%;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  grid-template-rows: repeat(5, 1fr);
+  place-items: center;
+  opacity: 0;
+  clip-path: circle(7% at 50% 50%);
+  transform: rotate(-20deg) scale(0.9);
+}
+.card-wm-tile > span {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  color: var(--on-scene);
+  text-shadow: 0 1px 6px rgb(0 0 0 / 0.45);
+}
+/* 奇偶行交错排布，同时让第 3 行第 3 列（第 13 个）精准落于正中，与拖移过来的单水印无缝衔接 */
+.card-wm-tile > span:nth-child(n + 6):nth-child(-n + 10),
+.card-wm-tile > span:nth-child(n + 16):nth-child(-n + 20) {
+  translate: 26px 0;
 }
 .card-rp-word {
   grid-area: 1 / 1;
@@ -794,10 +937,13 @@
 }
 
 .group:hover .card-wm-drag {
-  animation: card-wm-drag 1.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: card-wm-drag 1.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 .group:hover .card-wm-box {
-  animation: card-wm-box 1.35s ease-out forwards;
+  animation: card-wm-box 1.85s ease-out forwards;
+}
+.group:hover .card-wm-tile {
+  animation: card-wm-tile 1.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 .group:hover .card-rp-stage {
   animation: card-rp-stage-kick 1.45s linear forwards;

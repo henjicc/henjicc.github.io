@@ -91,7 +91,7 @@ function AiItemRow({
 function DiffView({ before, after }: { before: string; after: string }) {
   const { rows, truncated } = useMemo(() => computeDiff(before, after), [before, after]);
   return (
-    <div className="mx-auto grid max-w-[980px] gap-0.5 font-mono text-[13px] leading-[1.85] break-words whitespace-pre-wrap">
+    <div className="mx-auto grid max-w-[980px] gap-0.5 font-sans text-[14px] leading-[1.85] break-words whitespace-pre-wrap">
       {rows.map((row, idx) => (
         <div
           key={idx}
@@ -351,7 +351,7 @@ export function BatchStage({
                 value={activeItem.content}
                 onChange={(e) => onEditContent(activeItem.id, e.target.value)}
                 spellCheck={false}
-                className="min-h-[260px] flex-1 resize-none border-0 bg-transparent font-mono text-[13px] leading-[1.8] text-ink outline-none"
+                className="min-h-[260px] flex-1 resize-none border-0 bg-transparent font-sans text-[14px] leading-[1.85] text-ink outline-none"
               />
             </div>
             <div className="flex min-h-0 flex-col @2xl:pl-5">
@@ -361,13 +361,13 @@ export function BatchStage({
                   {outLines} 行 · {activeRes.output.length} 字
                 </span>
               </div>
-              <pre className="m-0 flex-1 overflow-auto font-mono text-[13px] leading-[1.8] break-words whitespace-pre-wrap text-ink">
+              <pre className="m-0 flex-1 overflow-auto font-sans text-[14px] leading-[1.85] break-words whitespace-pre-wrap text-ink">
                 {activeRes.output || <span className="text-ink-faint">（处理结果为空）</span>}
               </pre>
             </div>
           </div>
         ) : viewMode === "result" ? (
-          <pre className="mx-auto my-0 max-w-[980px] font-mono text-[13px] leading-[1.85] break-words whitespace-pre-wrap text-ink">
+          <pre className="mx-auto my-0 max-w-[980px] font-sans text-[14px] leading-[1.85] break-words whitespace-pre-wrap text-ink">
             {activeRes.output || <span className="text-ink-faint">（处理结果为空）</span>}
           </pre>
         ) : (

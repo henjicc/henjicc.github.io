@@ -44,6 +44,8 @@
 
   --font-sans: "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
   --font-num: "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  /* 等宽字体必须显式回退到无衬线中文字体，避免 Windows 下 monospace 里的中文回落成宋体 */
+  --font-mono: ui-monospace, "Cascadia Code", "JetBrains Mono", Consolas, "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", sans-serif;
   /* 16:9 屏幕流式尺度：1440p 保持克制，1080p 与 4K 100% 缩放按视口自然舒展 */
   --type-hero-size: clamp(50px, 5.2vw, 152px);
   --type-hero-leading: 1.03;

@@ -222,7 +222,7 @@ export function ConfigDialog({ open, onOpenChange }: { open: boolean; onOpenChan
     >
       <DialogContent
         aria-describedby={undefined}
-        className="max-h-[calc(100dvh-32px)] w-[min(860px,calc(100%-24px))] grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden p-0"
+        className="max-h-[calc(100dvh-32px)] w-[min(920px,calc(100%-24px))] grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden p-0 md:h-[min(780px,calc(100dvh-56px))]"
       >
         <div className="flex items-center justify-between border-b border-line px-6 py-4 pr-14">
           <DialogTitle className="m-0">接口配置</DialogTitle>
@@ -305,10 +305,10 @@ export function ConfigDialog({ open, onOpenChange }: { open: boolean; onOpenChan
           </div>
 
           {/* 右侧：当前供应商连接、密钥与模型列表 */}
-          <div className="min-h-0 overflow-y-auto px-6 py-5">
+          <div className="flex min-h-0 flex-col overflow-y-auto px-6 py-5">
             {current ? (
-              <div className="grid gap-4">
-                <div className="grid gap-3 sm:grid-cols-2">
+              <div className="flex min-h-0 flex-1 flex-col gap-4">
+                <div className="grid flex-none gap-3 sm:grid-cols-2">
                   <TextField
                     label="名称"
                     value={current.name}
@@ -369,8 +369,8 @@ export function ConfigDialog({ open, onOpenChange }: { open: boolean; onOpenChan
                 </div>
 
                 {/* 模型选择 + 通过标准 /v1/models 自动获取模型列表与元信息 */}
-                <div className="grid gap-3">
-                  <div className="flex flex-wrap items-end gap-2">
+                <div className="flex min-h-0 flex-1 flex-col gap-3">
+                  <div className="flex flex-none flex-wrap items-end gap-2">
                     <div className="min-w-0 flex-1">
                       <TextField
                         label="模型"
@@ -392,17 +392,17 @@ export function ConfigDialog({ open, onOpenChange }: { open: boolean; onOpenChan
                   </div>
 
                   {probe.kind === "ok" ? (
-                    <p className="m-0 flex items-center gap-2 text-micro text-[#34d399]">
+                    <p className="m-0 flex flex-none items-center gap-2 text-micro text-[#34d399]">
                       <Check aria-hidden className="size-3.5" />
                       连接成功 · {probe.latencyMs} ms · 接口返回 {probe.count} 个模型
                     </p>
                   ) : probe.kind === "error" ? (
-                    <p className="m-0 text-micro text-ember [overflow-wrap:anywhere]">{probe.message}</p>
+                    <p className="m-0 flex-none text-micro text-ember [overflow-wrap:anywhere]">{probe.message}</p>
                   ) : null}
 
                   {(current.models?.length ?? 0) > 0 ? (
-                    <div className="grid gap-2 rounded-sm border border-line bg-[#0a0a0a] p-2.5">
-                      <div className="flex items-center gap-2 border-b border-line pb-2">
+                    <div className="flex min-h-[220px] flex-1 flex-col gap-2 rounded-sm border border-line bg-[#0a0a0a] p-3">
+                      <div className="flex flex-none items-center gap-2 border-b border-line pb-2">
                         <Search aria-hidden className="size-3.5 flex-none text-ink-faint" />
                         <input
                           type="text"
@@ -415,9 +415,9 @@ export function ConfigDialog({ open, onOpenChange }: { open: boolean; onOpenChan
                         <span className="flex-none font-num text-[11px] text-ink-faint tabular-nums">{filteredModels.length}</span>
                       </div>
 
-                      <div className="grid max-h-48 gap-0.5 overflow-y-auto pr-1">
+                      <div className="grid min-h-0 flex-1 content-start gap-0.5 overflow-y-auto pr-1">
                         {filteredModels.length === 0 ? (
-                          <p className="m-0 py-4 text-center text-micro text-ink-faint">没有匹配的模型，可直接在上方手动输入模型名</p>
+                          <p className="m-0 py-8 text-center text-micro text-ink-faint">没有匹配的模型，可直接在上方手动输入模型名</p>
                         ) : (
                           filteredModels.map((m) => {
                             const active = current.model.trim() === m.id;
@@ -428,7 +428,7 @@ export function ConfigDialog({ open, onOpenChange }: { open: boolean; onOpenChan
                                 type="button"
                                 onClick={() => patchProvider(current.id, { model: m.id })}
                                 className={cn(
-                                  "focus-ring flex cursor-pointer items-center justify-between gap-2 rounded-xs border-0 px-2.5 py-1.5 text-left transition-colors",
+                                  "focus-ring flex cursor-pointer items-center justify-between gap-2 rounded-xs border-0 px-2.5 py-2 text-left transition-colors",
                                   active ? "bg-ink font-bold text-ground" : "bg-transparent text-ink-muted hover:bg-mist hover:text-ink",
                                 )}
                               >
@@ -445,7 +445,7 @@ export function ConfigDialog({ open, onOpenChange }: { open: boolean; onOpenChan
                                     </span>
                                   ) : null}
                                   {m.ownedBy ? (
-                                    <span className={cn("max-w-24 truncate text-[10px]", active ? "text-ground/75" : "text-ink-faint")}>
+                                    <span className={cn("max-w-28 truncate text-[10px]", active ? "text-ground/75" : "text-ink-faint")}>
                                       {m.ownedBy}
                                     </span>
                                   ) : null}
@@ -456,7 +456,13 @@ export function ConfigDialog({ open, onOpenChange }: { open: boolean; onOpenChan
                         )}
                       </div>
                     </div>
-                  ) : null}
+                  ) : (
+                    <div className="grid min-h-[200px] flex-1 place-items-center rounded-sm border border-dashed border-line bg-[#0a0a0a]/60 px-6 text-center">
+                      <p className="m-0 max-w-80 text-caption leading-relaxed text-ink-faint">
+                        点击上方「测试并获取模型」自动拉取该供应商的模型清单与上下文信息，也可以直接手动输入模型名使用。
+                      </p>
+                    </div>
+                  )}
                 </div>
               </div>
             ) : null}

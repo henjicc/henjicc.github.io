@@ -9,7 +9,7 @@ const MAX_FOIL_BACK = 920;
 const MAX_GLOW_FRONT = 320;
 const MAX_FOIL_FRONT = 440;
 const STREAK_COUNT = 160;
-const ACCEL_DURATION = 4.8;
+const ACCEL_DURATION = 5.0;
 
 // 高饱和炫彩金属礼花色板（深黑暗房下极具张力与光泽感）
 const PALETTE: readonly [number, number, number][] = [
@@ -632,7 +632,7 @@ class CelebrationSim {
       }
     }
 
-    // 2. 慢热蓄力进度：4.8 秒内平滑从 0 爬升到 1，同时驱动加速流光和渐强高频「滋滋滋」微震
+    // 2. 渐进蓄力进度：正常快节奏起步，5 秒内平滑越提越快，同时驱动加速流光和渐强高频「滋滋滋」微震
     let rawCharge = 0;
     if (this.running) {
       this.runElapsed = Math.min(ACCEL_DURATION + 1.5, this.runElapsed + dt);
@@ -641,14 +641,14 @@ class CelebrationSim {
       this.runElapsed = 0;
     }
 
-    const targetMomentum = this.enabled && this.running ? Math.pow(rawCharge, 1.55) : 0;
-    const momRate = targetMomentum > this.momentum ? 5.5 : 12.0;
+    const targetMomentum = this.enabled && this.running ? 0.34 + 0.66 * Math.pow(rawCharge, 1.45) : 0;
+    const momRate = targetMomentum > this.momentum ? 7.5 : 12.0;
     this.momentum += (targetMomentum - this.momentum) * (1 - Math.exp(-momRate * dt));
     if (this.momentum < 0.002 && !this.running) this.momentum = 0;
 
     // 3. 合成界面震动 = 蓄力期渐强高频「滋滋滋」微震 + 爆炸期强力阻尼冲击晃动
     const canShake = this.shakeEnabled && !this.reduced;
-    const targetRumble = canShake && this.running ? Math.pow(rawCharge, 2.05) * 5.6 : 0;
+    const targetRumble = canShake && this.running ? Math.pow(rawCharge, 1.9) * 5.8 : 0;
     const rumbleRate = targetRumble > this.rumbleAmp ? 6.0 : 18.0;
     this.rumbleAmp += (targetRumble - this.rumbleAmp) * (1 - Math.exp(-rumbleRate * dt));
     if (this.rumbleAmp < 0.03 && !this.running) this.rumbleAmp = 0;
@@ -728,10 +728,10 @@ class CelebrationSim {
       gbIdx++;
     }
 
-    // 5. 慢热加速径向流光针丝（仅后景层，不遮挡居中切换人名）
+    // 5. 渐进加速径向流光针丝（仅后景层，起步即利落、随后持续提速，不遮挡居中切换人名）
     if (this.enabled && this.momentum > 0.008) {
       const m = this.momentum;
-      const accel = 0.14 + m * m * 3.1;
+      const accel = 0.55 + m * m * 3.2;
       for (const st of this.streaks) {
         st.depth -= st.speed * accel * dt;
         if (st.depth <= 0.035) {

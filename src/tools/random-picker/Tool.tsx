@@ -58,12 +58,12 @@ export default function RandomPicker() {
     let shown = nextRollingName(pool, undefined);
     setSwitching(shown ?? "");
 
-    // 慢热递进加速：起步从容，4.8 秒内慢慢提速到极速，和背景流光丝与渐强微震同频蓄力
+    // 正常快节奏起步（1.0× 设定间隔），随后 5 秒内平滑渐进越跑越快，和背景流光与渐强微震同频蓄力
     const tick = () => {
-      const elapsed = Math.min(1, (performance.now() - startedAt) / 4800);
-      const ease = Math.pow(elapsed, 1.55);
+      const elapsed = Math.min(1, (performance.now() - startedAt) / 5000);
+      const ease = Math.pow(elapsed, 1.45);
       const base = intervalRef.current;
-      const delay = Math.max(24, Math.round(base * (2.7 - 2.28 * ease)));
+      const delay = Math.max(18, Math.round(base * (1 - 0.72 * ease)));
       timer.current = setTimeout(() => {
         shown = nextRollingName(poolRef.current, shown);
         setSwitching(shown ?? "");

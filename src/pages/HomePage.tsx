@@ -11,7 +11,7 @@ import { MistPanel } from "~/ui/mist-panel";
 import { SayItIcon } from "~/ui/sayit-icon";
 import { SocialIcon } from "~/ui/social-icon";
 import { Wordmark } from "~/ui/wordmark";
-import { sceneUrl } from "./scene";
+import { sceneUrl, sceneWebpUrl } from "./scene";
 import { ToolGrid } from "./ToolGrid";
 import { VideoItem } from "./VideoItem";
 
@@ -54,53 +54,24 @@ function ChannelProse({ profile }: { profile: VideosFile["profile"] }) {
 }
 
 /**
- * 首屏背景照片：配合路由级 preload 提前拉取，在纯黑灰过渡底色上从柔和模糊平滑清晰浮现，避免图片解码后突然蹦出。
+ * 首屏背景照片：
+ * - 外层铺 188B 内联极轻占位底图（.hero-backdrop-lqip），0ms 首帧即见山林与灰雾轮廓、不黑屏；
+ * - 主图采用 WebP + JPEG 兜底直出（不设 opacity-0 门禁、不等 React 水合与 950ms 淡入），配合路由 preload 与 decoding="sync"，
+ *   本地与缓存命中时与文字同帧呈现。
  */
 function HeroBackdrop() {
-  const imgRef = useRef<HTMLImageElement>(null);
-  const [ready, setReady] = useState(false);
-
-  useEffect(() => {
-    const img = imgRef.current;
-    if (!img) return;
-    let alive = true;
-    const reveal = () => {
-      const done = () => {
-        if (!alive) return;
-        requestAnimationFrame(() => {
-          if (alive) setReady(true);
-        });
-      };
-      if (typeof img.decode === "function") {
-        img.decode().then(done, done);
-      } else {
-        done();
-      }
-    };
-    if (img.complete && img.naturalWidth > 0) {
-      reveal();
-    } else {
-      img.addEventListener("load", reveal, { once: true });
-      img.addEventListener("error", () => alive && setReady(true), { once: true });
-    }
-    return () => {
-      alive = false;
-    };
-  }, []);
-
   return (
-    <div aria-hidden className="pointer-events-none absolute inset-0 -z-2 overflow-hidden bg-[linear-gradient(180deg,#1d2022_0%,#111214_48%,#090909_100%)]">
-      <img
-        ref={imgRef}
-        src={sceneUrl}
-        alt=""
-        fetchPriority="high"
-        decoding="async"
-        className={cn(
-          "h-full w-full object-cover object-[center_28%] transition-[opacity,filter,transform] duration-[950ms] ease-out will-change-[opacity,filter,transform]",
-          ready ? "scale-100 opacity-100 blur-0" : "scale-[1.06] opacity-0 blur-[20px]",
-        )}
-      />
+    <div aria-hidden className="hero-backdrop-lqip pointer-events-none absolute inset-0 -z-2 overflow-hidden">
+      <picture className="block h-full w-full">
+        <source srcSet={sceneWebpUrl} type="image/webp" />
+        <img
+          src={sceneUrl}
+          alt=""
+          fetchPriority="high"
+          decoding="sync"
+          className="h-full w-full object-cover object-[center_28%]"
+        />
+      </picture>
     </div>
   );
 }

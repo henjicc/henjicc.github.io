@@ -1,7 +1,7 @@
 import { showVideos } from "~/content/site";
 import { videoFile } from "~/content/video-data";
 import { HomePage } from "~/pages/HomePage";
-import { sceneUrl } from "~/pages/scene";
+import { sceneWebpUrl } from "~/pages/scene";
 import { wordmarkUrl } from "~/ui/wordmark";
 import type { ShellHandle } from "~/shell/handle";
 import { pageMeta } from "~/shell/meta";
@@ -9,7 +9,7 @@ import type { Route } from "./+types/home";
 
 export const meta = () => pageMeta({});
 export const links: Route.LinksFunction = () => [
-  { rel: "preload", as: "image", href: sceneUrl, fetchPriority: "high" },
+  { rel: "preload", as: "image", href: sceneWebpUrl, type: "image/webp", fetchPriority: "high" },
   { rel: "preload", as: "image", href: wordmarkUrl, type: "image/svg+xml", fetchPriority: "high" },
 ];
 export const handle: ShellHandle = { header: "scene" };

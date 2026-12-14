@@ -422,6 +422,17 @@
   }
 }
 
+/* 首屏背景 188B 极轻占位底图（构建时由 Vite 自动内联进 CSS）：0ms 首帧即见山林与雾空轮廓，高清 WebP 到位后无缝覆盖 */
+.hero-backdrop-lqip {
+  background-color: #111214;
+  background-image:
+    url("../../imgs/BG01-lqip.webp"),
+    linear-gradient(180deg, #1d2022 0%, #111214 48%, #090909 100%);
+  background-position: center 28%, center;
+  background-size: cover, 100% 100%;
+  background-repeat: no-repeat;
+}
+
 /* 苹果连续曲率圆角渐进增强（支持 corner-shape 的浏览器原生平滑，其余回退标准圆角） */
 .squircle-cta {
   corner-shape: superellipse(1.55);

@@ -7,7 +7,7 @@ import { tools } from "~/tools/registry";
 import { cn } from "~/ui/lib/utils";
 import { SayItIcon } from "~/ui/sayit-icon";
 import { ToolCard } from "~/ui/tool-card";
-import { sceneUrl } from "./scene";
+import { sceneUrl, sceneWebpUrl } from "./scene";
 
 const SAYIT_WAVE = [10, 18, 26, 15, 22, 12, 17] as const;
 
@@ -48,13 +48,16 @@ const WM_TILES = Array.from({ length: 25 }, (_, i) => i);
 function WatermarkStage() {
   return (
     <div className="card-wm-stage relative z-1 aspect-16/10 w-[82%] overflow-hidden rounded-sm bg-ground shadow-[0_14px_34px_rgba(0,0,0,0.55)] ring-1 ring-line-strong">
-      <img
-        src={sceneUrl}
-        alt=""
-        loading="lazy"
-        decoding="async"
-        className="h-full w-full object-cover object-[center_34%] transition-[scale] duration-(--dur-scene) ease-out group-hover:scale-[1.04]"
-      />
+      <picture className="block h-full w-full">
+        <source srcSet={sceneWebpUrl} type="image/webp" />
+        <img
+          src={sceneUrl}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          className="h-full w-full object-cover object-[center_34%] transition-[scale] duration-(--dur-scene) ease-out group-hover:scale-[1.04]"
+        />
+      </picture>
       <div aria-hidden className="absolute inset-0 bg-gradient-to-b from-[rgba(9,9,9,0.12)] to-[rgba(9,9,9,0.58)]" />
       <div aria-hidden className="card-wm-tile">
         {WM_TILES.map((n) => (

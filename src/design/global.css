@@ -421,8 +421,7 @@
   }
 }
 
-/* 苹果连续曲率按钮与液态玻璃渐进增强（支持 corner-shape 的浏览器原生平滑，同时组件层自带 SVG 连续路径） */
-.liquid-glass-surface,
+/* 苹果连续曲率圆角渐进增强（支持 corner-shape 的浏览器原生平滑，其余回退标准圆角） */
 .squircle-cta {
   corner-shape: superellipse(1.55);
 }

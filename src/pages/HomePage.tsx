@@ -1,5 +1,5 @@
 import { ArrowRight, ArrowUpRight, ChevronDown } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import type { VideosFile } from "~/content/schema";
 import { sayIt, showChannelStats, showVideos, site } from "~/content/site";
@@ -7,7 +7,6 @@ import { formatCount, formatDate } from "~/content/videos";
 import { ExternalLink } from "~/shell/links";
 import { prefersReducedMotion } from "~/shell/media";
 import { cn } from "~/ui/lib/utils";
-import { LiquidGlass } from "~/ui/liquid-glass";
 import { MistPanel } from "~/ui/mist-panel";
 import { SayItIcon } from "~/ui/sayit-icon";
 import { SocialIcon } from "~/ui/social-icon";
@@ -57,7 +56,8 @@ function ChannelProse({ profile }: { profile: VideosFile["profile"] }) {
 /**
  * 首屏背景照片：配合路由级 preload 提前拉取，在纯黑灰过渡底色上从柔和模糊平滑清晰浮现，避免图片解码后突然蹦出。
  */
-function HeroBackdrop({ imgRef }: { imgRef: RefObject<HTMLImageElement | null> }) {
+function HeroBackdrop() {
+  const imgRef = useRef<HTMLImageElement>(null);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
@@ -86,7 +86,7 @@ function HeroBackdrop({ imgRef }: { imgRef: RefObject<HTMLImageElement | null> }
     return () => {
       alive = false;
     };
-  }, [imgRef]);
+  }, []);
 
   return (
     <div aria-hidden className="pointer-events-none absolute inset-0 -z-2 overflow-hidden bg-[linear-gradient(180deg,#1d2022_0%,#111214_48%,#090909_100%)]">
@@ -110,8 +110,6 @@ export function HomePage({ data }: { data: VideosFile }) {
   const [latest, ...recent] = data.videos;
   const feature = showVideos && latest;
 
-  const heroRef = useRef<HTMLElement>(null);
-  const heroImgRef = useRef<HTMLImageElement>(null);
   const toolsHeadRef = useRef<HTMLDivElement>(null);
   const [cueHidden, setCueHidden] = useState(false);
   const [toolsHeadReveal, setToolsHeadReveal] = useState<"hidden" | "visible" | undefined>(undefined);
@@ -154,13 +152,13 @@ export function HomePage({ data }: { data: VideosFile }) {
 
   return (
     <>
-      {/* 第一幕：100% 全屏封面，16:9 靠左舒展排版 + 演示创黑 FLY 矢量字标 + 「说吧!」液态玻璃主推条 */}
-      <section ref={heroRef} className="relative isolate flex min-h-svh flex-col justify-end overflow-hidden pt-24 pb-28 text-on-scene md:pb-[clamp(132px,16.5vh,228px)]">
-        <HeroBackdrop imgRef={heroImgRef} />
-        {/* 纯黑中性渐变遮罩，无绿偏；中下部保留森林纹理供液态玻璃透出虚化与折射质感，底部无缝溶入 #090909 */}
+      {/* 第一幕：100% 全屏封面，16:9 靠左舒展排版 + 演示创黑 FLY 矢量字标 + 「说吧!」毛玻璃主推条 */}
+      <section className="relative isolate flex min-h-svh flex-col justify-end overflow-hidden pt-24 pb-28 text-on-scene md:pb-[clamp(132px,16.5vh,228px)]">
+        <HeroBackdrop />
+        {/* 纯黑中性渐变遮罩，无绿偏，底部无缝溶入 #090909 */}
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-0 -z-1 bg-[linear-gradient(180deg,rgba(9,9,9,0.14)_0%,rgba(9,9,9,0.22)_50%,rgba(9,9,9,0.34)_76%,rgba(9,9,9,0.84)_93%,var(--scene-veil-end)_100%)]"
+          className="pointer-events-none absolute inset-0 -z-1 bg-[linear-gradient(180deg,rgba(9,9,9,0.14)_0%,rgba(9,9,9,0.22)_50%,rgba(9,9,9,0.38)_78%,rgba(9,9,9,0.86)_94%,var(--scene-veil-end)_100%)]"
         />
 
         <div
@@ -220,54 +218,52 @@ export function HomePage({ data }: { data: VideosFile }) {
           ) : null}
         </div>
 
-        {/* 首屏底部主推条：苹果 Liquid Glass 纯白通透液态玻璃 + 连续曲率圆角 */}
+        {/* 首屏底部主推条：简洁原生毛玻璃 + 细描边，与上方平台按钮材质统一 */}
         <div className="wrap relative z-1 mt-[clamp(24px,2.4vw,42px)]">
-          <LiquidGlass sceneRef={heroRef} imageRef={heroImgRef} radius={24} className="group/glass w-full max-w-[min(100%,72rem)]">
-            <div className="relative flex flex-col gap-3.5 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-5 sm:px-5 sm:py-4">
-              <div className="flex min-w-0 items-center gap-3.5 sm:gap-4">
-                <SayItIcon
-                  size={48}
-                  className="size-11 flex-none [filter:drop-shadow(0_6px_16px_rgba(31,92,224,0.34))] transition-transform duration-(--dur-base) ease-out group-hover/glass:scale-[1.04] sm:size-12"
-                />
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-                    <a
-                      href={sayIt.href}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="focus-ring rounded-xs text-[clamp(16px,1.08vw,20px)] font-bold tracking-[0.01em] text-on-scene after:absolute after:inset-0"
-                    >
-                      {sayIt.name}
-                    </a>
-                    <span className="text-[12.5px] font-medium text-on-scene/68">
-                      {sayIt.badge} · {sayIt.platforms}
-                    </span>
-                  </div>
-                  <p className="mt-0.5 mb-0 text-[clamp(13px,0.85vw,15px)] leading-[1.48] text-on-scene/80 sm:truncate">{sayIt.tagline}</p>
+          <div className="squircle-cta group/glass relative flex w-full max-w-[min(100%,72rem)] flex-col gap-3.5 rounded-[22px] border border-[rgba(255,255,255,0.26)] bg-[rgba(255,255,255,0.12)] px-4 py-3.5 shadow-inner-light backdrop-blur-md transition-[background-color,border-color] duration-(--dur-base) ease-out hover:border-[rgba(255,255,255,0.42)] hover:bg-[rgba(255,255,255,0.17)] sm:flex-row sm:items-center sm:justify-between sm:gap-5 sm:px-5 sm:py-4">
+            <div className="flex min-w-0 items-center gap-3.5 sm:gap-4">
+              <SayItIcon
+                size={48}
+                className="size-11 flex-none [filter:drop-shadow(0_6px_16px_rgba(31,92,224,0.34))] transition-transform duration-(--dur-base) ease-out group-hover/glass:scale-[1.04] sm:size-12"
+              />
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+                  <a
+                    href={sayIt.href}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="focus-ring rounded-xs text-[clamp(16px,1.08vw,20px)] font-bold tracking-[0.01em] text-on-scene after:absolute after:inset-0"
+                  >
+                    {sayIt.name}
+                  </a>
+                  <span className="text-[12.5px] font-medium text-on-scene/68">
+                    {sayIt.badge} · {sayIt.platforms}
+                  </span>
                 </div>
-              </div>
-
-              <div className="relative z-10 flex flex-none items-center justify-between gap-4 sm:justify-end sm:gap-5">
-                <a
-                  href={sayIt.github}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="focus-ring inline-flex min-h-10 items-center rounded-sm px-1 text-[13.5px] font-medium text-on-scene/75 transition-colors duration-(--dur-quick) hover:text-on-scene"
-                >
-                  GitHub
-                </a>
-                <a
-                  href={sayIt.href}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="squircle-cta focus-ring press inline-flex h-10 items-center gap-1.5 rounded-[14px] bg-on-scene px-4.5 text-[14px] font-bold tracking-[0.01em] text-ground transition-[background-color,scale,opacity] duration-(--dur-quick) hover:bg-[rgba(255,255,255,0.92)]"
-                >
-                  <span>前往官网</span>
-                  <ArrowUpRight aria-hidden className="size-4" />
-                </a>
+                <p className="mt-0.5 mb-0 text-[clamp(13px,0.85vw,15px)] leading-[1.48] text-on-scene/80 sm:truncate">{sayIt.tagline}</p>
               </div>
             </div>
-          </LiquidGlass>
+
+            <div className="relative z-10 flex flex-none items-center justify-between gap-4 sm:justify-end sm:gap-5">
+              <a
+                href={sayIt.github}
+                target="_blank"
+                rel="noreferrer"
+                className="focus-ring inline-flex min-h-10 items-center rounded-sm px-1 text-[13.5px] font-medium text-on-scene/75 transition-colors duration-(--dur-quick) hover:text-on-scene"
+              >
+                GitHub
+              </a>
+              <a
+                href={sayIt.href}
+                target="_blank"
+                rel="noreferrer"
+                className="squircle-cta focus-ring press inline-flex h-10 items-center gap-1.5 rounded-[14px] bg-on-scene px-4.5 text-[14px] font-bold tracking-[0.01em] text-ground transition-[background-color,scale,opacity] duration-(--dur-quick) hover:bg-[rgba(255,255,255,0.92)]"
+              >
+                <span>前往官网</span>
+                <ArrowUpRight aria-hidden className="size-4" />
+              </a>
+            </div>
+          </div>
         </div>
 
         {/* 正中淡淡的向下引导箭头 */}

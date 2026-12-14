@@ -49,9 +49,9 @@ type LiquidGlassProps = {
 
 /**
  * 苹果 Liquid Glass 纯白通透液态玻璃容器：
- * - 苹果连续曲率超椭圆轮廓（Squircle）裁切 + 1px 连续曲率纯白镜面描边
- * - Chromium 下按需异步叠加 Snell 凸倒角光学折射（blur 先于 displacement，零暗角）
- * - 其余浏览器无缝回退为纯净高饱和白玻璃毛玻璃质感
+ * - 外层绝不加 filter / clip-path / isolation，避免产生 Backdrop Root 截断 backdrop-filter；
+ * - backdrop-filter 与苹果连续曲率（Squircle）clip-path 直接施加在同一个独立背板层上，保证背后画面真正虚化折射；
+ * - 独立外投影层 + 1px 连续曲率纯白镜面描边 + Chromium 按需 Snell 凸倒角折射滤镜。
  */
 export function LiquidGlass({ children, radius = 24, className, innerClassName }: LiquidGlassProps) {
   const uid = useId().replace(/:/g, "");
@@ -102,52 +102,53 @@ export function LiquidGlass({ children, radius = 24, className, innerClassName }
   const clipPath = geom ? buildContinuousRectPath(geom.w, geom.h, radius, 0) : null;
   const strokePath = geom ? buildContinuousRectPath(geom.w, geom.h, radius, 0.5) : null;
 
-  const surfaceStyle: CSSProperties = {
+  // backdrop-filter 必须与 clip-path 同层，且不能有带 filter/clip-path 的祖先，否则 Chromium 会截断背景采样
+  const backdropStyle: CSSProperties = {
     borderRadius: `${radius}px`,
     ...(clipPath ? { clipPath: `path('${clipPath}')` } : {}),
-  };
-
-  const backdropStyle: CSSProperties = {
-    backdropFilter: geom?.mapUrl ? `blur(18px) saturate(1.85) url(#${filterId})` : "blur(20px) saturate(1.85)",
-    WebkitBackdropFilter: "blur(20px) saturate(1.85)",
+    backdropFilter: geom?.mapUrl ? `blur(12px) saturate(1.95) brightness(1.14) url(#${filterId})` : "blur(14px) saturate(1.95) brightness(1.14)",
+    WebkitBackdropFilter: "blur(14px) saturate(1.95) brightness(1.14)",
   };
 
   return (
-    <div ref={hostRef} className={cn("relative [filter:drop-shadow(0_18px_42px_rgba(0,0,0,0.44))]", className)}>
+    <div ref={hostRef} className={cn("relative", className)}>
       {geom?.mapUrl ? (
         <svg aria-hidden className="pointer-events-none absolute size-0 overflow-hidden" width="0" height="0">
           <defs>
             <filter id={filterId} x="0%" y="0%" width="100%" height="100%" colorInterpolationFilters="sRGB">
               <feImage href={geom.mapUrl} x="0" y="0" width={geom.w} height={geom.h} preserveAspectRatio="none" result="lg-map" />
-              <feDisplacementMap in="SourceGraphic" in2="lg-map" scale="12" xChannelSelector="R" yChannelSelector="G" />
+              <feDisplacementMap in="SourceGraphic" in2="lg-map" scale="16" xChannelSelector="R" yChannelSelector="G" />
             </filter>
           </defs>
         </svg>
       ) : null}
 
+      {/* 独立底投影层：避免在外层用 filter: drop-shadow 破坏 backdrop-filter */}
       <div
-        style={surfaceStyle}
-        className={cn(
-          "liquid-glass-surface relative overflow-hidden transition-[background-color] duration-(--dur-base) ease-out",
-          innerClassName,
-        )}
-      >
-        <div
-          aria-hidden
-          style={backdropStyle}
-          className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(255,255,255,0.16)_0%,rgba(255,255,255,0.08)_100%)] transition-[background] duration-(--dur-base) ease-out group-hover/glass:bg-[linear-gradient(180deg,rgba(255,255,255,0.21)_0%,rgba(255,255,255,0.11)_100%)]"
-        />
-        <div className="relative z-1">{children}</div>
-      </div>
+        aria-hidden
+        style={{ borderRadius: `${radius}px` }}
+        className="liquid-glass-surface pointer-events-none absolute inset-0 shadow-[0_20px_48px_rgba(0,0,0,0.46)]"
+      />
 
+      {/* 液态玻璃实体背板：纯白通透毛玻璃 + 苹果连续曲率裁切 + 边沿折射 */}
+      <div
+        aria-hidden
+        style={backdropStyle}
+        className="liquid-glass-surface pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(255,255,255,0.17)_0%,rgba(255,255,255,0.08)_100%)] shadow-[inset_0_1px_0_rgba(255,255,255,0.28)] transition-[background] duration-(--dur-base) ease-out group-hover/glass:bg-[linear-gradient(180deg,rgba(255,255,255,0.22)_0%,rgba(255,255,255,0.11)_100%)]"
+      />
+
+      {/* 前景内容层 */}
+      <div className={cn("relative z-1", innerClassName)}>{children}</div>
+
+      {/* 1px 连续曲率纯白镜面边光 */}
       {geom && strokePath ? (
         <svg aria-hidden viewBox={`0 0 ${geom.w} ${geom.h}`} className="pointer-events-none absolute inset-0 z-2 size-full overflow-visible">
           <defs>
             <linearGradient id={rimGradId} x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="rgba(255,255,255,0.48)" />
-              <stop offset="36%" stopColor="rgba(255,255,255,0.16)" />
-              <stop offset="72%" stopColor="rgba(255,255,255,0.12)" />
-              <stop offset="100%" stopColor="rgba(255,255,255,0.32)" />
+              <stop offset="0%" stopColor="rgba(255,255,255,0.55)" />
+              <stop offset="35%" stopColor="rgba(255,255,255,0.20)" />
+              <stop offset="70%" stopColor="rgba(255,255,255,0.14)" />
+              <stop offset="100%" stopColor="rgba(255,255,255,0.36)" />
             </linearGradient>
           </defs>
           <path d={strokePath} fill="none" stroke={`url(#${rimGradId})`} strokeWidth="1" />
@@ -156,7 +157,7 @@ export function LiquidGlass({ children, radius = 24, className, innerClassName }
         <div
           aria-hidden
           style={{ borderRadius: `${radius}px` }}
-          className="liquid-glass-fallback-rim pointer-events-none absolute inset-0 z-2 border border-[rgba(255,255,255,0.25)]"
+          className="liquid-glass-surface pointer-events-none absolute inset-0 z-2 border border-[rgba(255,255,255,0.28)]"
         />
       )}
     </div>

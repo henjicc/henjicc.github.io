@@ -154,12 +154,12 @@ export function HomePage({ data }: { data: VideosFile }) {
   return (
     <>
       {/* 第一幕：100% 全屏封面，16:9 靠左舒展排版 + 演示创黑 FLY 矢量字标 + 「说吧!」液态玻璃主推条 */}
-      <section className="relative isolate flex min-h-svh flex-col justify-end overflow-hidden pt-24 pb-18 text-on-scene md:pb-[clamp(64px,7.6vh,108px)]">
+      <section className="relative isolate flex min-h-svh flex-col justify-end overflow-hidden pt-24 pb-28 text-on-scene md:pb-[clamp(132px,16.5vh,228px)]">
         <HeroBackdrop />
-        {/* 纯黑中性渐变遮罩，无绿偏，底部无缝溶入 #090909 */}
+        {/* 纯黑中性渐变遮罩，无绿偏；中下部保留森林纹理供液态玻璃透出虚化质感，底部无缝溶入 #090909 */}
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-0 -z-1 bg-[linear-gradient(180deg,var(--scene-veil-top)_0%,var(--scene-veil-mid)_46%,var(--scene-veil-low)_84%,var(--scene-veil-end)_100%)]"
+          className="pointer-events-none absolute inset-0 -z-1 bg-[linear-gradient(180deg,var(--scene-veil-top)_0%,var(--scene-veil-mid)_48%,rgba(9,9,9,0.52)_78%,rgba(9,9,9,0.88)_93%,var(--scene-veil-end)_100%)]"
         />
 
         <div
@@ -220,8 +220,8 @@ export function HomePage({ data }: { data: VideosFile }) {
         </div>
 
         {/* 首屏底部主推条：苹果 Liquid Glass 纯白通透液态玻璃 + 连续曲率圆角 */}
-        <div className="wrap relative z-1 mt-[clamp(24px,2.4vw,44px)]">
-          <LiquidGlass radius={24} className="group/glass w-full max-w-[min(100%,72rem)] animate-mist-in [animation-delay:260ms]">
+        <div className="wrap relative z-1 mt-[clamp(24px,2.4vw,42px)]">
+          <LiquidGlass radius={24} className="group/glass w-full max-w-[min(100%,72rem)]">
             <div className="relative flex flex-col gap-3.5 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-5 sm:px-5 sm:py-4">
               <div className="flex min-w-0 items-center gap-3.5 sm:gap-4">
                 <SayItIcon

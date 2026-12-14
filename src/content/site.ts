@@ -17,14 +17,26 @@ export const showVideos: boolean = false;
 /** 首页和关于页的频道数据（粉丝、获赞、播放）。 */
 export const showChannelStats: boolean = true;
 
+export const sayIt = {
+  id: "say-it",
+  name: "说吧!",
+  badge: "开源免费",
+  platforms: "Windows / macOS",
+  tagline: "全能 AI 语音工具，离线听写润色、选区改写与实时双语字幕",
+  summary: "离线听写润色、选区改写与实时双语字幕，开源免费的 AI 语音桌面工具。",
+  href: "https://sayit.henjihenji.com/",
+  github: "https://github.com/henjicc/say-it",
+  keywords: ["sb", "sayit", "say-it", "语音", "听写", "字幕"],
+} as const;
+
 export const site = {
   name: "痕继痕迹",
   tagline: "AI 科技区 UP 主。做视频，也写点趁手的小工具。",
   bilibiliUid: "39337803",
   social: [
     biliSpace,
-    { id: "youtube", label: "YouTube", href: "https://www.youtube.com/@henji" },
-    { id: "xiaohongshu", label: "小红书", href: "https://www.xiaohongshu.com/user/profile/5fb11f8c000000000101ee79" },
     { id: "douyin", label: "抖音", href: "https://v.douyin.com/iARkHnQ9/" },
+    { id: "xiaohongshu", label: "小红书", href: "https://www.xiaohongshu.com/user/profile/5fb11f8c000000000101ee79" },
+    { id: "youtube", label: "YouTube", href: "https://www.youtube.com/@henji" },
   ],
 } satisfies SiteContent;

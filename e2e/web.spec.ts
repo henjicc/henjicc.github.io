@@ -64,13 +64,17 @@ test.describe("不显示视频时", () => {
   test.skip(showVideos, "只在关掉视频时检查");
   test.use({ allowDocument404: true });
 
-  test("首页没有视频，静林首屏、向下引导和情绪网格正常，不含已移除元素", async ({ page }) => {
+  test("首页没有视频，静林首屏、说吧主推条、社交顺序与小工具首卡正常", async ({ page }) => {
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1, name: "痕继痕迹" })).toBeVisible();
+    await expect(page.locator("header").first().getByText("痕继痕迹")).toHaveCount(0);
     await expect(page.getByText(/朋友关注/)).toBeVisible();
-    await expect(page.getByRole("navigation", { name: "社交平台" }).getByRole("link", { name: /哔哩哔哩/ })).toBeVisible();
+    const socialLinks = page.getByRole("navigation", { name: "社交平台" }).getByRole("link");
+    await expect(socialLinks).toHaveText(["哔哩哔哩", "抖音", "小红书", "YouTube"]);
+    await expect(page.locator('a[href="https://sayit.henjihenji.com/"]').first()).toBeVisible();
     await expect(page.getByRole("button", { name: "向下查看小工具" })).toBeVisible();
     await expect(page.getByRole("heading", { level: 2, name: "趁手的小工具" })).toBeVisible();
+    await expect(page.locator("#tools a[data-glass-card]").first()).toContainText("说吧!");
     await expect(page.locator('a[href*="bilibili.com/video/"]')).toHaveCount(0);
     await expect(page.getByText("最新一期")).toHaveCount(0);
     await expect(page.getByRole("link", { name: "作品" })).toHaveCount(0);

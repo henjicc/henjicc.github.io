@@ -1,11 +1,8 @@
-import { ChevronDown, Menu } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Link, NavLink } from "react-router";
-import { site } from "~/content/site";
 import type { ToolEntry } from "~/tools/types";
-import { IconButton } from "~/ui/icon-button";
 import { cn } from "~/ui/lib/utils";
-import { Logo } from "~/ui/logo";
 import { isToy, toolsHome } from "./env";
 import { useHydrated } from "./media";
 import { sitePages } from "./nav";
@@ -31,32 +28,7 @@ export function useSceneHeaderMode(scene: boolean): HeaderMode {
   return scene ? (scrolled ? "bar" : "scene") : "solid";
 }
 
-const MobileMenuDialog = lazy(() => import("./MobileMenu"));
 const ToolSwitcher = lazy(() => import("./ToolSwitcher"));
-
-function MobileMenu({ scene }: { scene: boolean }) {
-  const [open, setOpen] = useState(false);
-  const [loaded, setLoaded] = useState(false);
-  return (
-    <>
-      <IconButton
-        icon={Menu}
-        label={open ? "关闭菜单" : "菜单"}
-        aria-expanded={open}
-        className={cn("menu-x md:hidden", scene && "text-on-scene hover:not-disabled:bg-mist")}
-        onClick={() => {
-          setLoaded(true);
-          setOpen(true);
-        }}
-      />
-      {loaded ? (
-        <Suspense fallback={null}>
-          <MobileMenuDialog open={open} onOpenChange={setOpen} />
-        </Suspense>
-      ) : null}
-    </>
-  );
-}
 
 export function SiteHeader({ mode, tool, className }: { mode: HeaderMode; tool?: ToolEntry | null; className?: string }) {
   const scene = mode === "scene";
@@ -78,20 +50,51 @@ export function SiteHeader({ mode, tool, className }: { mode: HeaderMode; tool?:
           modeClass[mode],
         )}
       >
-        <Link
-          to="/"
-          prefetch="intent"
-          className="focus-ring flex min-h-11 items-center gap-2.5 rounded-sm text-[clamp(15px,0.9vw,20px)] font-bold tracking-[0.03em] whitespace-nowrap"
-        >
-          <Logo size={22} />
-          <span>{site.name}</span>
-        </Link>
+        {!tool && nav.length ? (
+          <nav aria-label="主导航" className="-ml-2.5 flex items-center gap-1.5 sm:gap-2.5">
+            {nav.map((p) => (
+              <NavLink
+                key={p.path}
+                to={p.path}
+                end={p.path === "/"}
+                prefetch="render"
+                className={({ isActive }) =>
+                  cn(
+                    "focus-ring relative inline-flex min-h-11 min-w-11 items-center justify-center rounded-sm px-2.5 text-[clamp(14px,0.88vw,18px)] font-medium tracking-[0.02em] whitespace-nowrap transition-[opacity,color] duration-(--dur-quick) ease-out md:min-h-9 md:min-w-0 md:px-3",
+                    scene && "[text-shadow:0_1px_12px_rgba(0,0,0,0.48)]",
+                    isActive
+                      ? cn(
+                          "font-semibold after:absolute after:bottom-2 after:left-1/2 after:h-[1.5px] after:w-4 after:-translate-x-1/2 after:rounded-full after:bg-current md:after:bottom-1",
+                          scene ? "text-on-scene" : "text-ink",
+                        )
+                      : scene
+                        ? "text-on-scene/70 hover:text-on-scene"
+                        : "text-ink-muted hover:text-ink",
+                  )
+                }
+              >
+                {p.label}
+              </NavLink>
+            ))}
+          </nav>
+        ) : null}
 
         {tool ? (
-          <div className="hidden min-w-0 items-center gap-1.5 text-ui text-ink-muted md:flex">
-            <span aria-hidden className="text-line-strong">
-              /
-            </span>
+          <div className="flex min-w-0 items-center gap-1.5 text-ui text-ink-muted">
+            {!isToy ? (
+              <>
+                <Link
+                  to="/"
+                  prefetch="intent"
+                  className="focus-ring inline-flex h-8 items-center rounded-sm px-2 text-caption font-bold text-ink-muted transition-[background-color,color] duration-(--dur-quick) ease-out hover:bg-mist hover:text-ink"
+                >
+                  首页
+                </Link>
+                <span aria-hidden className="text-line-strong">
+                  /
+                </span>
+              </>
+            ) : null}
             {toolsHome ? (
               <>
                 <Link
@@ -122,36 +125,11 @@ export function SiteHeader({ mode, tool, className }: { mode: HeaderMode; tool?:
           </div>
         ) : null}
 
-        <div className="ml-auto flex items-center gap-2">
-          {tool ? <div id="tool-header-actions" className="hidden items-center gap-2 md:flex" /> : null}
-          {!tool && nav.length ? (
-            <nav
-              aria-label="主导航"
-              className={cn(
-                "hidden items-center gap-1 rounded-md px-1.5 py-1 transition-[background-color,border-color] duration-(--dur-base) ease-out md:flex",
-                scene && "border border-[rgba(255,255,255,0.14)] bg-[rgba(12,12,12,0.38)] backdrop-blur-md",
-              )}
-            >
-              {nav.map((p) => (
-                <NavLink
-                  key={p.path}
-                  to={p.path}
-                  prefetch="render"
-                  className={({ isActive }) =>
-                    cn(
-                      "focus-ring relative inline-flex h-8 items-center rounded-sm px-3 text-[clamp(14px,0.82vw,17px)] opacity-80 transition-[opacity,background-color,color] duration-(--dur-quick) ease-out hover:bg-mist hover:opacity-100 min-[120rem]:h-9 min-[120rem]:px-4",
-                      isActive && "opacity-100 text-on-scene",
-                      isActive && !scene && "text-ink",
-                    )
-                  }
-                >
-                  {p.label}
-                </NavLink>
-              ))}
-            </nav>
-          ) : null}
-          {nav.length ? <MobileMenu scene={scene} /> : null}
-        </div>
+        {tool ? (
+          <div className="ml-auto flex items-center gap-2">
+            <div id="tool-header-actions" className="hidden items-center gap-2 md:flex" />
+          </div>
+        ) : null}
       </div>
     </header>
   );

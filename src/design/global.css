@@ -421,24 +421,10 @@
   }
 }
 
-/* 菜单按钮展开时三条线变成关闭的 X */
-@utility menu-x {
-  & path {
-    transform-box: view-box;
-    transform-origin: 12px 12px;
-    transition:
-      transform var(--dur-base) var(--ease-out),
-      opacity var(--dur-quick) var(--ease-out);
-  }
-  &[aria-expanded="true"] path:nth-child(1) {
-    transform: rotate(45deg) translateY(7px);
-  }
-  &[aria-expanded="true"] path:nth-child(2) {
-    opacity: 0;
-  }
-  &[aria-expanded="true"] path:nth-child(3) {
-    transform: rotate(-45deg) translateY(-7px);
-  }
+/* 苹果连续曲率按钮与液态玻璃渐进增强（支持 corner-shape 的浏览器原生平滑，同时组件层自带 SVG 连续路径） */
+.liquid-glass-surface,
+.squircle-cta {
+  corner-shape: superellipse(1.55);
 }
 
 .vf .vf::before {
@@ -990,6 +976,22 @@
 }
 .group:hover .card-bt-old-hide {
   animation: card-bt-old-hide 1.35s ease-out forwards;
+}
+.card-sayit-bar {
+  height: calc(var(--h, 14px) * 0.45);
+  transition: height var(--dur-base) var(--ease-out);
+}
+@keyframes card-sayit-pulse {
+  0%,
+  100% {
+    height: calc(var(--h, 14px) * 0.45);
+  }
+  45% {
+    height: calc(var(--h, 14px) * 0.72);
+  }
+}
+.group:hover .card-sayit-bar {
+  animation: card-sayit-pulse 1.1s ease-in-out 2;
 }
 .group:hover .card-bt-badge {
   animation: card-bt-badge 1.35s ease-out forwards;

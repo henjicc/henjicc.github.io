@@ -8,7 +8,7 @@ type ToolCardProps = {
   id: string;
   name: string;
   summary: string;
-  icon: LucideIcon;
+  icon?: LucideIcon;
   status?: "live" | "plan";
   /** 站内地址，悬停预取路由避免点击等待。 */
   to?: string;
@@ -55,7 +55,7 @@ function ToolCard({ name, summary, icon: Icon, status = "live", to, href, onClic
           aria-hidden
           className="pointer-events-none absolute inset-0 bg-[radial-gradient(75%_65%_at_50%_15%,rgba(255,255,255,0.035),transparent_72%)] opacity-70 transition-opacity duration-(--dur-gentle) ease-out group-hover:opacity-100"
         />
-        {stage ?? <DefaultStage icon={Icon} />}
+        {stage ?? (Icon ? <DefaultStage icon={Icon} /> : null)}
       </div>
 
       <div className="relative z-1 flex flex-1 flex-col gap-2 px-5 pt-4.5 pb-5.5 min-[120rem]:gap-2.5 min-[120rem]:px-7 min-[120rem]:py-6">

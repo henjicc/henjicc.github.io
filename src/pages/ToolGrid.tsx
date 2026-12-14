@@ -1,11 +1,45 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
+import { sayIt } from "~/content/site";
 import { isToy } from "~/shell/env";
 import { prefersReducedMotion } from "~/shell/media";
 import { toolPath } from "~/tools/lookup";
 import { tools } from "~/tools/registry";
 import { cn } from "~/ui/lib/utils";
+import { SayItIcon } from "~/ui/sayit-icon";
 import { ToolCard } from "~/ui/tool-card";
 import { sceneUrl } from "./scene";
+
+const SAYIT_WAVE = [10, 18, 26, 15, 22, 12, 17] as const;
+
+/** 说吧! 微场景：官方连续曲率应用图标居中呈示，悬停时轻微浮起并触发声波律动与成文落定。 */
+function SayItStage() {
+  return (
+    <div className="relative z-1 flex h-[84%] w-[88%] flex-col items-center justify-center gap-3 select-none">
+      <div className="relative grid place-items-center">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -inset-4 rounded-full bg-[radial-gradient(circle,rgba(58,128,248,0.22)_0%,transparent_70%)] opacity-60 transition-opacity duration-(--dur-gentle) ease-out group-hover:opacity-100"
+        />
+        <SayItIcon
+          size={64}
+          className="relative size-15 [filter:drop-shadow(0_10px_24px_rgba(31,92,224,0.34))] transition-transform duration-(--dur-base) ease-out group-hover:-translate-y-0.5 group-hover:scale-[1.06] sm:size-16"
+        />
+      </div>
+      <div className="flex items-center gap-2.5 rounded-full border border-line/90 bg-[#0b0b0b]/90 px-3 py-1.5 text-[11px] text-ink-muted">
+        <span aria-hidden className="flex h-4 items-center gap-[3px]">
+          {SAYIT_WAVE.map((h, i) => (
+            <i
+              key={i}
+              style={{ "--h": `${h}px`, animationDelay: `${i * 70}ms` } as CSSProperties}
+              className="card-sayit-bar block w-[2px] rounded-full bg-[#3A80F8]/80"
+            />
+          ))}
+        </span>
+        <span className="font-medium tracking-[0.02em] text-ink/88">说了，就写好了</span>
+      </div>
+    </div>
+  );
+}
 
 const WM_FOUR = [1, 2, 3, 4] as const;
 const WM_TILES = Array.from({ length: 25 }, (_, i) => i);
@@ -229,7 +263,10 @@ export function ToolGrid({ scrollReveal = false, className }: { scrollReveal?: b
     return () => observer.disconnect();
   }, [scrollReveal]);
 
-  const desktopCols = !isToy ? (tools.length === 4 ? "xl:grid-cols-4" : "lg:grid-cols-3") : undefined;
+  const showSayIt = !isToy;
+  const totalCount = (showSayIt ? 1 : 0) + tools.length;
+  const desktopCols = !isToy ? (totalCount === 4 ? "xl:grid-cols-4" : "lg:grid-cols-3") : undefined;
+  const offset = showSayIt ? 1 : 0;
 
   return (
     <div
@@ -238,25 +275,40 @@ export function ToolGrid({ scrollReveal = false, className }: { scrollReveal?: b
       onPointerLeave={handlePointerLeave}
       className={cn("grid grid-cols-1 gap-5 sm:grid-cols-2 md:gap-6 min-[120rem]:gap-8", desktopCols, className)}
     >
-      {tools.map((t, idx) => (
+      {showSayIt ? (
         <ToolCard
-          key={t.id}
-          id={t.id}
-          name={t.name}
-          summary={t.summary}
-          icon={t.icon}
-          status={t.status}
-          to={t.status === "live" ? (isToy ? `/tools/${t.id}` : toolPath(t.id)) : undefined}
-          stage={toolStages[t.id]?.()}
+          id={sayIt.id}
+          name={sayIt.name}
+          summary={sayIt.summary}
+          href={sayIt.href}
+          stage={<SayItStage />}
           revealState={revealState}
           className={!scrollReveal ? "animate-mist-in" : undefined}
-          style={
-            revealState
-              ? { transitionDelay: revealState === "visible" ? `${idx * 95}ms` : "0ms" }
-              : { animationDelay: `${Math.min(idx * 65, 240)}ms` }
-          }
+          style={revealState ? { transitionDelay: "0ms" } : { animationDelay: "0ms" }}
         />
-      ))}
+      ) : null}
+      {tools.map((t, idx) => {
+        const order = idx + offset;
+        return (
+          <ToolCard
+            key={t.id}
+            id={t.id}
+            name={t.name}
+            summary={t.summary}
+            icon={t.icon}
+            status={t.status}
+            to={t.status === "live" ? (isToy ? `/tools/${t.id}` : toolPath(t.id)) : undefined}
+            stage={toolStages[t.id]?.()}
+            revealState={revealState}
+            className={!scrollReveal ? "animate-mist-in" : undefined}
+            style={
+              revealState
+                ? { transitionDelay: revealState === "visible" ? `${order * 95}ms` : "0ms" }
+                : { animationDelay: `${Math.min(order * 65, 240)}ms` }
+            }
+          />
+        );
+      })}
     </div>
   );
 }

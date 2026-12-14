@@ -2,12 +2,14 @@ import { ArrowRight, ArrowUpRight, ChevronDown } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import type { VideosFile } from "~/content/schema";
-import { showChannelStats, showVideos, site } from "~/content/site";
+import { sayIt, showChannelStats, showVideos, site } from "~/content/site";
 import { formatCount, formatDate } from "~/content/videos";
 import { ExternalLink } from "~/shell/links";
 import { prefersReducedMotion } from "~/shell/media";
 import { cn } from "~/ui/lib/utils";
+import { LiquidGlass } from "~/ui/liquid-glass";
 import { MistPanel } from "~/ui/mist-panel";
+import { SayItIcon } from "~/ui/sayit-icon";
 import { SocialIcon } from "~/ui/social-icon";
 import { Wordmark } from "~/ui/wordmark";
 import { sceneUrl } from "./scene";
@@ -151,8 +153,8 @@ export function HomePage({ data }: { data: VideosFile }) {
 
   return (
     <>
-      {/* 第一幕：100% 全屏封面，16:9 靠左舒展排版 + 演示创黑 FLY 矢量字标 */}
-      <section className="relative isolate flex min-h-svh flex-col justify-end overflow-hidden pt-28 pb-20 text-on-scene md:pb-[clamp(78px,9vh,136px)]">
+      {/* 第一幕：100% 全屏封面，16:9 靠左舒展排版 + 演示创黑 FLY 矢量字标 + 「说吧!」液态玻璃主推条 */}
+      <section className="relative isolate flex min-h-svh flex-col justify-end overflow-hidden pt-24 pb-18 text-on-scene md:pb-[clamp(64px,7.6vh,108px)]">
         <HeroBackdrop />
         {/* 纯黑中性渐变遮罩，无绿偏，底部无缝溶入 #090909 */}
         <div
@@ -169,20 +171,20 @@ export function HomePage({ data }: { data: VideosFile }) {
           <div className="max-w-[min(92rem,78vw)]">
             <h1 className="m-0 animate-mist-in text-on-scene">
               <span className="sr-only">{site.name}</span>
-              <Wordmark className="h-[clamp(52px,5.3vw,176px)] w-auto [filter:drop-shadow(0_8px_32px_rgba(0,0,0,0.52))]" />
+              <Wordmark className="h-[clamp(50px,5.1vw,168px)] w-auto [filter:drop-shadow(0_8px_32px_rgba(0,0,0,0.52))]" />
             </h1>
-            <p className="mt-[clamp(18px,1.45vw,38px)] mb-0 max-w-[34em] animate-mist-in text-[clamp(20px,1.62vw,44px)] leading-[1.52] font-bold tracking-[0.015em] text-on-scene/95 [animation-delay:70ms]">
+            <p className="mt-[clamp(16px,1.35vw,34px)] mb-0 max-w-[34em] animate-mist-in text-[clamp(19px,1.55vw,42px)] leading-[1.5] font-bold tracking-[0.015em] text-on-scene/95 [animation-delay:70ms]">
               {site.tagline}
             </p>
             {showChannelStats ? <ChannelProse profile={data.profile} /> : null}
             <nav
               aria-label="社交平台"
-              className="mt-[clamp(28px,2.2vw,54px)] flex animate-mist-in flex-wrap items-center gap-[clamp(10px,0.85vw,20px)] [animation-delay:200ms]"
+              className="mt-[clamp(22px,1.9vw,46px)] flex animate-mist-in flex-wrap items-center gap-[clamp(10px,0.85vw,20px)] [animation-delay:200ms]"
             >
               {bili ? (
                 <ExternalLink
                   link={bili}
-                  className="focus-ring press group inline-flex h-[clamp(44px,2.95vw,74px)] items-center gap-[0.55em] rounded-lg border border-[rgba(255,255,255,0.28)] bg-[rgba(255,255,255,0.13)] px-[clamp(16px,1.35vw,34px)] text-[clamp(15px,1.08vw,27px)] font-bold tracking-[0.01em] text-on-scene shadow-inner-light backdrop-blur-md transition-[background-color,border-color,color,scale,translate] duration-(--dur-base) ease-out hover:-translate-y-0.5 hover:border-[rgba(255,255,255,0.52)] hover:bg-[rgba(255,255,255,0.22)]"
+                  className="focus-ring press group inline-flex h-[clamp(44px,2.85vw,70px)] items-center gap-[0.55em] rounded-lg border border-[rgba(255,255,255,0.28)] bg-[rgba(255,255,255,0.13)] px-[clamp(16px,1.3vw,32px)] text-[clamp(15px,1.04vw,26px)] font-bold tracking-[0.01em] text-on-scene shadow-inner-light backdrop-blur-md transition-[background-color,border-color,color,scale,translate] duration-(--dur-base) ease-out hover:-translate-y-0.5 hover:border-[rgba(255,255,255,0.52)] hover:bg-[rgba(255,255,255,0.22)]"
                 >
                   <SocialIcon id={bili.id} className="opacity-95 transition-opacity duration-(--dur-base) ease-out group-hover:opacity-100" />
                   <span>{bili.label}</span>
@@ -193,7 +195,7 @@ export function HomePage({ data }: { data: VideosFile }) {
                 <ExternalLink
                   key={link.id}
                   link={link}
-                  className="focus-ring press group inline-flex h-[clamp(44px,2.95vw,74px)] items-center gap-[0.55em] rounded-lg border border-[rgba(255,255,255,0.15)] bg-[rgba(12,12,12,0.52)] px-[clamp(16px,1.35vw,34px)] text-[clamp(15px,1.08vw,27px)] font-bold tracking-[0.01em] text-on-scene/88 shadow-inner-light backdrop-blur-md transition-[background-color,border-color,color,scale,translate] duration-(--dur-base) ease-out hover:-translate-y-0.5 hover:border-[rgba(255,255,255,0.36)] hover:bg-[rgba(255,255,255,0.12)] hover:text-on-scene"
+                  className="focus-ring press group inline-flex h-[clamp(44px,2.85vw,70px)] items-center gap-[0.55em] rounded-lg border border-[rgba(255,255,255,0.15)] bg-[rgba(12,12,12,0.52)] px-[clamp(16px,1.3vw,32px)] text-[clamp(15px,1.04vw,26px)] font-bold tracking-[0.01em] text-on-scene/88 shadow-inner-light backdrop-blur-md transition-[background-color,border-color,color,scale,translate] duration-(--dur-base) ease-out hover:-translate-y-0.5 hover:border-[rgba(255,255,255,0.36)] hover:bg-[rgba(255,255,255,0.12)] hover:text-on-scene"
                 >
                   <SocialIcon id={link.id} className="opacity-85 transition-opacity duration-(--dur-base) ease-out group-hover:opacity-100" />
                   <span>{link.label}</span>
@@ -217,13 +219,63 @@ export function HomePage({ data }: { data: VideosFile }) {
           ) : null}
         </div>
 
+        {/* 首屏底部主推条：苹果 Liquid Glass 纯白通透液态玻璃 + 连续曲率圆角 */}
+        <div className="wrap relative z-1 mt-[clamp(24px,2.4vw,44px)]">
+          <LiquidGlass radius={24} className="group/glass w-full max-w-[min(100%,72rem)] animate-mist-in [animation-delay:260ms]">
+            <div className="relative flex flex-col gap-3.5 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-5 sm:px-5 sm:py-4">
+              <div className="flex min-w-0 items-center gap-3.5 sm:gap-4">
+                <SayItIcon
+                  size={48}
+                  className="size-11 flex-none [filter:drop-shadow(0_6px_16px_rgba(31,92,224,0.34))] transition-transform duration-(--dur-base) ease-out group-hover/glass:scale-[1.04] sm:size-12"
+                />
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+                    <a
+                      href={sayIt.href}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="focus-ring rounded-xs text-[clamp(16px,1.08vw,20px)] font-bold tracking-[0.01em] text-on-scene after:absolute after:inset-0"
+                    >
+                      {sayIt.name}
+                    </a>
+                    <span className="text-[12.5px] font-medium text-on-scene/68">
+                      {sayIt.badge} · {sayIt.platforms}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 mb-0 text-[clamp(13px,0.85vw,15px)] leading-[1.48] text-on-scene/80 sm:truncate">{sayIt.tagline}</p>
+                </div>
+              </div>
+
+              <div className="relative z-10 flex flex-none items-center justify-between gap-4 sm:justify-end sm:gap-5">
+                <a
+                  href={sayIt.github}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="focus-ring inline-flex min-h-10 items-center rounded-sm px-1 text-[13.5px] font-medium text-on-scene/75 transition-colors duration-(--dur-quick) hover:text-on-scene"
+                >
+                  GitHub
+                </a>
+                <a
+                  href={sayIt.href}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="squircle-cta focus-ring press inline-flex h-10 items-center gap-1.5 rounded-[14px] bg-on-scene px-4.5 text-[14px] font-bold tracking-[0.01em] text-ground transition-[background-color,scale,opacity] duration-(--dur-quick) hover:bg-[rgba(255,255,255,0.92)]"
+                >
+                  <span>前往官网</span>
+                  <ArrowUpRight aria-hidden className="size-4" />
+                </a>
+              </div>
+            </div>
+          </LiquidGlass>
+        </div>
+
         {/* 正中淡淡的向下引导箭头 */}
         <button
           type="button"
           onClick={scrollToTools}
           aria-label="向下查看小工具"
           className={cn(
-            "focus-ring group absolute bottom-4 left-1/2 z-10 flex min-h-11 min-w-11 -translate-x-1/2 cursor-pointer flex-col items-center justify-center rounded-full text-on-scene/70 [filter:drop-shadow(0_2px_10px_rgba(0,0,0,0.55))] transition-[opacity,color,translate] duration-(--dur-gentle) ease-out hover:text-on-scene md:bottom-7",
+            "focus-ring group absolute bottom-3 left-1/2 z-10 flex min-h-11 min-w-11 -translate-x-1/2 cursor-pointer flex-col items-center justify-center rounded-full text-on-scene/70 [filter:drop-shadow(0_2px_10px_rgba(0,0,0,0.55))] transition-[opacity,color,translate] duration-(--dur-gentle) ease-out hover:text-on-scene md:bottom-5",
             cueHidden && "pointer-events-none translate-y-2.5 opacity-0",
           )}
         >

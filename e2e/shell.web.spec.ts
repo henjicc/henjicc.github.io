@@ -150,36 +150,32 @@ test.describe("手机工具页", () => {
   });
 });
 
-test.describe("手机顶栏和菜单", () => {
+test.describe("手机顶栏导航", () => {
   test.beforeEach(async ({ page }) => {
-    test.skip(!mobile(page), "菜单只在手机顶栏里");
+    test.skip(!mobile(page), "按手机布局核对顶栏直出导航与触控尺寸");
   });
 
-  test("菜单开在顶栏下面，标出当前页，关掉后焦点回到菜单按钮", async ({ page }) => {
+  test("顶栏左侧直接显示沉浸式导航并标出当前页，无左上角站点名与主题切换", async ({ page }) => {
     await page.goto("/about/");
     const header = page.locator("header").first();
     await expect(header.getByRole("button", { name: "切换主题" })).toHaveCount(0);
-    const menuButton = header.getByRole("button", { name: "菜单" });
-    await menuButton.click();
-    const menu = page.getByRole("dialog", { name: "菜单" });
-    await expect(menu).toBeVisible();
-    expect((await box(menu)).y).toBeGreaterThanOrEqual((await box(header)).y + (await box(header)).height - 1);
-    // 菜单开着时 Radix 把页面其余部分对读屏隐藏，按属性找
-    await expect(header.locator("button[aria-label='关闭菜单']")).toBeVisible();
-    await expect(menu.getByRole("link", { name: "关于" })).toHaveAttribute("aria-current", "page");
-    await expect(menu.getByRole("link", { name: "小工具" })).not.toHaveAttribute("aria-current", /.+/);
-    await expect(menu.getByRole("link", { name: "作品" })).toHaveCount(showVideos ? 1 : 0);
-    await expect(menu.getByRole("button", { name: /切换到/ })).toHaveCount(0);
-    await page.keyboard.press("Escape");
-    await expect(menu).toBeHidden();
-    await expect(menuButton).toBeFocused();
+    await expect(header.getByText("痕继痕迹")).toHaveCount(0);
+    const nav = header.getByRole("navigation", { name: "主导航" });
+    await expect(nav).toBeVisible();
+    await expect(nav.getByRole("link", { name: "首页" })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "关于" })).toHaveAttribute("aria-current", "page");
+    await expect(nav.getByRole("link", { name: "小工具" })).not.toHaveAttribute("aria-current", /.+/);
+    await expect(nav.getByRole("link", { name: "作品" })).toHaveCount(showVideos ? 1 : 0);
   });
 
   test("可点的东西不小于 44×44", async ({ page }) => {
     // 作品页有排序的分段控件；不显示视频时没有作品页，换成关于页
     await page.goto(showVideos ? "/works/" : "/about/");
+    const nav = page.locator("header").first().getByRole("navigation", { name: "主导航" });
     const targets = [
-      page.locator("header").first().getByRole("button", { name: "菜单" }),
+      nav.getByRole("link", { name: "首页" }),
+      nav.getByRole("link", { name: "小工具" }),
+      nav.getByRole("link", { name: "关于" }),
       ...(showVideos ? [page.getByRole("radio", { name: "最多播放" })] : []),
       page.getByRole("contentinfo").getByRole("link").first(),
     ];

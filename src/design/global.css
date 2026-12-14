@@ -114,7 +114,8 @@
   --shadow-glow: var(--shadow-glow);
   --shadow-inner-light: var(--inner-light);
 
-  --animate-mist-in: mist-in var(--dur-scene) var(--ease-out) both;
+  /* 仅用 backwards：延迟期保持隐藏，入场结束立即释放合成层，防止永久形成 Backdrop Root 截断子元素 backdrop-filter */
+  --animate-mist-in: mist-in var(--dur-scene) var(--ease-out) backwards;
   --animate-winner-pop: winner-pop 420ms cubic-bezier(0.22, 1.28, 0.36, 1) both;
 }
 

@@ -178,12 +178,12 @@ export function HomePage({ data }: { data: VideosFile }) {
             {showChannelStats ? <ChannelProse profile={data.profile} /> : null}
             <nav
               aria-label="社交平台"
-              className="mt-[clamp(22px,1.9vw,46px)] flex animate-mist-in flex-wrap items-center gap-[clamp(10px,0.85vw,20px)] [animation-delay:200ms]"
+              className="mt-[clamp(22px,1.9vw,46px)] flex flex-wrap items-center gap-[clamp(10px,0.85vw,20px)]"
             >
               {bili ? (
                 <ExternalLink
                   link={bili}
-                  className="focus-ring press group inline-flex h-[clamp(44px,2.85vw,70px)] items-center gap-[0.55em] rounded-lg border border-[rgba(255,255,255,0.24)] bg-[rgba(255,255,255,0.10)] px-[clamp(16px,1.3vw,32px)] text-[clamp(15px,1.04vw,26px)] font-bold tracking-[0.01em] text-on-scene shadow-inner-light [backdrop-filter:blur(20px)_saturate(1.35)] transition-[background-color,border-color,color,scale,translate] duration-(--dur-base) ease-out hover:-translate-y-0.5 hover:border-[rgba(255,255,255,0.48)] hover:bg-[rgba(255,255,255,0.18)]"
+                  className="focus-ring press group inline-flex h-[clamp(44px,2.85vw,70px)] animate-mist-in items-center gap-[0.55em] rounded-lg border border-[rgba(255,255,255,0.24)] bg-[rgba(255,255,255,0.10)] px-[clamp(16px,1.3vw,32px)] text-[clamp(15px,1.04vw,26px)] font-bold tracking-[0.01em] text-on-scene shadow-inner-light [backdrop-filter:blur(20px)_saturate(1.35)] [animation-delay:200ms] transition-[background-color,border-color,color,scale,translate] duration-(--dur-base) ease-out hover:-translate-y-0.5 hover:border-[rgba(255,255,255,0.48)] hover:bg-[rgba(255,255,255,0.18)]"
                 >
                   <SocialIcon id={bili.id} className="opacity-95 transition-opacity duration-(--dur-base) ease-out group-hover:opacity-100" />
                   <span>{bili.label}</span>
@@ -194,7 +194,7 @@ export function HomePage({ data }: { data: VideosFile }) {
                 <ExternalLink
                   key={link.id}
                   link={link}
-                  className="focus-ring press group inline-flex h-[clamp(44px,2.85vw,70px)] items-center gap-[0.55em] rounded-lg border border-[rgba(255,255,255,0.16)] bg-[rgba(14,16,16,0.40)] px-[clamp(16px,1.3vw,32px)] text-[clamp(15px,1.04vw,26px)] font-bold tracking-[0.01em] text-on-scene/88 shadow-inner-light [backdrop-filter:blur(20px)_saturate(1.35)] transition-[background-color,border-color,color,scale,translate] duration-(--dur-base) ease-out hover:-translate-y-0.5 hover:border-[rgba(255,255,255,0.36)] hover:bg-[rgba(255,255,255,0.11)] hover:text-on-scene"
+                  className="focus-ring press group inline-flex h-[clamp(44px,2.85vw,70px)] animate-mist-in items-center gap-[0.55em] rounded-lg border border-[rgba(255,255,255,0.16)] bg-[rgba(14,16,16,0.40)] px-[clamp(16px,1.3vw,32px)] text-[clamp(15px,1.04vw,26px)] font-bold tracking-[0.01em] text-on-scene/88 shadow-inner-light [backdrop-filter:blur(20px)_saturate(1.35)] [animation-delay:200ms] transition-[background-color,border-color,color,scale,translate] duration-(--dur-base) ease-out hover:-translate-y-0.5 hover:border-[rgba(255,255,255,0.36)] hover:bg-[rgba(255,255,255,0.11)] hover:text-on-scene"
                 >
                   <SocialIcon id={link.id} className="opacity-85 transition-opacity duration-(--dur-base) ease-out group-hover:opacity-100" />
                   <span>{link.label}</span>
@@ -220,7 +220,7 @@ export function HomePage({ data }: { data: VideosFile }) {
 
         {/* 首屏底部主推条：与上方平台按钮保持完全一致的毛玻璃模糊度与清透层次 */}
         <div className="wrap relative z-1 mt-[clamp(24px,2.4vw,42px)]">
-          <div className="squircle-cta group/glass relative flex w-full max-w-[min(100%,72rem)] flex-col gap-3.5 rounded-[22px] border border-[rgba(255,255,255,0.22)] bg-[rgba(255,255,255,0.08)] px-4 py-3.5 shadow-inner-light [backdrop-filter:blur(20px)_saturate(1.35)] transition-[background-color,border-color] duration-(--dur-base) ease-out hover:border-[rgba(255,255,255,0.36)] hover:bg-[rgba(255,255,255,0.12)] sm:flex-row sm:items-center sm:justify-between sm:gap-5 sm:px-5 sm:py-4">
+          <div className="squircle-cta group/glass relative flex w-full max-w-[min(100%,72rem)] animate-mist-in flex-col gap-3.5 rounded-[22px] border border-[rgba(255,255,255,0.22)] bg-[rgba(255,255,255,0.08)] px-4 py-3.5 shadow-inner-light [backdrop-filter:blur(20px)_saturate(1.35)] [animation-delay:260ms] transition-[background-color,border-color] duration-(--dur-base) ease-out hover:border-[rgba(255,255,255,0.36)] hover:bg-[rgba(255,255,255,0.12)] sm:flex-row sm:items-center sm:justify-between sm:gap-5 sm:px-5 sm:py-4">
             <div className="flex min-w-0 items-center gap-3.5 sm:gap-4">
               <SayItIcon
                 size={48}
@@ -257,7 +257,7 @@ export function HomePage({ data }: { data: VideosFile }) {
                 href={sayIt.href}
                 target="_blank"
                 rel="noreferrer"
-                className="squircle-cta focus-ring press inline-flex h-10 items-center gap-1.5 rounded-[14px] border border-[rgba(255,255,255,0.38)] bg-[rgba(255,255,255,0.18)] px-4.5 text-[14px] font-bold tracking-[0.01em] text-on-scene shadow-inner-light [backdrop-filter:blur(16px)_saturate(1.35)] transition-[background-color,border-color,scale] duration-(--dur-quick) hover:border-[rgba(255,255,255,0.58)] hover:bg-[rgba(255,255,255,0.28)]"
+                className="squircle-cta focus-ring press inline-flex h-10 items-center gap-1.5 rounded-[14px] border border-[rgba(255,255,255,0.38)] bg-[rgba(255,255,255,0.18)] px-4.5 text-[14px] font-bold tracking-[0.01em] text-on-scene shadow-inner-light transition-[background-color,border-color,scale] duration-(--dur-quick) hover:border-[rgba(255,255,255,0.58)] hover:bg-[rgba(255,255,255,0.28)]"
               >
                 <span>立即体验</span>
                 <ArrowUpRight aria-hidden className="size-4" />

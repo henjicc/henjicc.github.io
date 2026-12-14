@@ -1,5 +1,5 @@
 import { ArrowRight, ArrowUpRight, ChevronDown } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Link } from "react-router";
 import type { VideosFile } from "~/content/schema";
 import { sayIt, showChannelStats, showVideos, site } from "~/content/site";
@@ -57,8 +57,7 @@ function ChannelProse({ profile }: { profile: VideosFile["profile"] }) {
 /**
  * 首屏背景照片：配合路由级 preload 提前拉取，在纯黑灰过渡底色上从柔和模糊平滑清晰浮现，避免图片解码后突然蹦出。
  */
-function HeroBackdrop() {
-  const imgRef = useRef<HTMLImageElement>(null);
+function HeroBackdrop({ imgRef }: { imgRef: RefObject<HTMLImageElement | null> }) {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
@@ -87,7 +86,7 @@ function HeroBackdrop() {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [imgRef]);
 
   return (
     <div aria-hidden className="pointer-events-none absolute inset-0 -z-2 overflow-hidden bg-[linear-gradient(180deg,#1d2022_0%,#111214_48%,#090909_100%)]">
@@ -111,6 +110,8 @@ export function HomePage({ data }: { data: VideosFile }) {
   const [latest, ...recent] = data.videos;
   const feature = showVideos && latest;
 
+  const heroRef = useRef<HTMLElement>(null);
+  const heroImgRef = useRef<HTMLImageElement>(null);
   const toolsHeadRef = useRef<HTMLDivElement>(null);
   const [cueHidden, setCueHidden] = useState(false);
   const [toolsHeadReveal, setToolsHeadReveal] = useState<"hidden" | "visible" | undefined>(undefined);
@@ -154,8 +155,8 @@ export function HomePage({ data }: { data: VideosFile }) {
   return (
     <>
       {/* 第一幕：100% 全屏封面，16:9 靠左舒展排版 + 演示创黑 FLY 矢量字标 + 「说吧!」液态玻璃主推条 */}
-      <section className="relative isolate flex min-h-svh flex-col justify-end overflow-hidden pt-24 pb-28 text-on-scene md:pb-[clamp(132px,16.5vh,228px)]">
-        <HeroBackdrop />
+      <section ref={heroRef} className="relative isolate flex min-h-svh flex-col justify-end overflow-hidden pt-24 pb-28 text-on-scene md:pb-[clamp(132px,16.5vh,228px)]">
+        <HeroBackdrop imgRef={heroImgRef} />
         {/* 纯黑中性渐变遮罩，无绿偏；中下部保留森林纹理供液态玻璃透出虚化质感，底部无缝溶入 #090909 */}
         <div
           aria-hidden
@@ -221,7 +222,7 @@ export function HomePage({ data }: { data: VideosFile }) {
 
         {/* 首屏底部主推条：苹果 Liquid Glass 纯白通透液态玻璃 + 连续曲率圆角 */}
         <div className="wrap relative z-1 mt-[clamp(24px,2.4vw,42px)]">
-          <LiquidGlass radius={24} className="group/glass w-full max-w-[min(100%,72rem)]">
+          <LiquidGlass sceneRef={heroRef} imageRef={heroImgRef} radius={24} className="group/glass w-full max-w-[min(100%,72rem)]">
             <div className="relative flex flex-col gap-3.5 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-5 sm:px-5 sm:py-4">
               <div className="flex min-w-0 items-center gap-3.5 sm:gap-4">
                 <SayItIcon

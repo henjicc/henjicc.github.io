@@ -5,7 +5,10 @@ import { AppShell } from "~/shell/AppShell";
 import favicon from "../../icons/favicon.svg?url";
 import type { Route } from "./+types/root";
 
-export const links: Route.LinksFunction = () => [{ rel: "icon", type: "image/svg+xml", href: favicon }];
+export const links: Route.LinksFunction = () => [
+  { rel: "icon", type: "image/svg+xml", href: favicon },
+  { rel: "alternate", type: "text/plain", href: "/llms.txt", title: "LLMs.txt" },
+];
 
 export function Layout({ children }: { children: ReactNode }) {
   return (

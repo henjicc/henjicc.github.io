@@ -1,0 +1,30 @@
+# 痕继痕迹 (henjihenji.com)
+
+> B 站 AI 科技区 UP 主「痕继痕迹」的个人主页与纯前端小工具站——做视频，也写点趁手的小工具。
+
+- 个人主页：https://www.henjihenji.com/
+- 小工具列表：https://www.henjihenji.com/tools/
+- 关于作者：https://www.henjihenji.com/about/
+- 开源桌面 AI 语音工具「说吧!」(SayIt)：https://sayit.henjihenji.com/（详情见 https://sayit.henjihenji.com/llms.txt ）
+
+## 在线浏览器小工具（免费、即开即用）
+
+1. **加个水印**：https://www.henjihenji.com/tools/watermark/
+   - 纯浏览器本地处理，不上传图片；支持文字与图片水印、画布直拖定位、九宫格与整张无限平铺、WebGPU 加速及导出保留原图 EXIF。
+2. **随机抽取**：https://www.henjihenji.com/tools/random-picker/
+   - 纯浏览器本地处理；支持表格/文本/JSON 名单导入与号码生成、全屏点名与抽奖动效。
+3. **批量文本处理**：https://www.henjihenji.com/tools/batch-text/
+   - 默认纯本地规则与正则流水线批量清洗文本，支持实时 Diff 对照与剪贴板粘贴；同时支持自备大模型 API 批量改写、翻译与总结。
+
+## 桌面端开源产品
+
+- **说吧! (SayIt)**：https://sayit.henjihenji.com/
+  - 开源免费的全能 AI 语音桌面工具（Windows 10/11 x64、macOS 15.5+ Apple Silicon），支持全离线语音识别与独家微调的 `SayIt-Polish` 润色模型、主流在线模型与 `.sayit` 插件、晃鼠悬浮球、选区改写、看屏智能助手及音视频字幕生成校对。
+  - GitHub 仓库：https://github.com/henjicc/say-it
+
+## 作者社交主页
+
+- 哔哩哔哩：https://space.bilibili.com/39337803
+- 抖音：https://v.douyin.com/iARkHnQ9/
+- 小红书：https://www.xiaohongshu.com/user/profile/5fb11f8c000000000101ee79
+- YouTube：https://www.youtube.com/@henji

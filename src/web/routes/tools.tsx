@@ -1,7 +1,41 @@
+import { sayIt } from "~/content/site";
 import { ToolsPage } from "~/pages/ToolsPage";
-import { pageMeta } from "~/shell/meta";
+import { pageMeta, SITE_ORIGIN } from "~/shell/meta";
+import { liveTools } from "~/tools/lookup";
 
-export const meta = () => pageMeta({ title: "小工具", description: "痕继痕迹写的小工具，打开就能用，多数工具只在你的浏览器里处理文件。" });
+export const meta = () =>
+  pageMeta({
+    title: "小工具",
+    description: "痕继痕迹写的小工具，打开就能用，多数工具只在你的浏览器里处理文件。",
+    path: "/tools/",
+    jsonLd: {
+      "@context": "https://schema.org",
+      "@type": "CollectionPage",
+      name: "小工具 · 痕继痕迹",
+      url: `${SITE_ORIGIN}/tools/`,
+      description: "痕继痕迹开发的纯前端浏览器小工具与桌面开源语音工具集合。",
+      inLanguage: "zh-CN",
+      mainEntity: {
+        "@type": "ItemList",
+        itemListElement: [
+          {
+            "@type": "ListItem",
+            position: 1,
+            name: sayIt.name,
+            description: sayIt.summary,
+            url: sayIt.href,
+          },
+          ...liveTools.map((tool, index) => ({
+            "@type": "ListItem",
+            position: index + 2,
+            name: tool.name,
+            description: tool.summary,
+            url: `${SITE_ORIGIN}/tools/${tool.id}/`,
+          })),
+        ],
+      },
+    },
+  });
 
 export default function Tools() {
   return <ToolsPage />;

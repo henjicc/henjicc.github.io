@@ -157,10 +157,10 @@ export function HomePage({ data }: { data: VideosFile }) {
       {/* 第一幕：100% 全屏封面，16:9 靠左舒展排版 + 演示创黑 FLY 矢量字标 + 「说吧!」液态玻璃主推条 */}
       <section ref={heroRef} className="relative isolate flex min-h-svh flex-col justify-end overflow-hidden pt-24 pb-28 text-on-scene md:pb-[clamp(132px,16.5vh,228px)]">
         <HeroBackdrop imgRef={heroImgRef} />
-        {/* 纯黑中性渐变遮罩，无绿偏；中下部保留森林纹理供液态玻璃透出虚化质感，底部无缝溶入 #090909 */}
+        {/* 纯黑中性渐变遮罩，无绿偏；中下部保留森林纹理供液态玻璃透出虚化与折射质感，底部无缝溶入 #090909 */}
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-0 -z-1 bg-[linear-gradient(180deg,var(--scene-veil-top)_0%,var(--scene-veil-mid)_48%,rgba(9,9,9,0.52)_78%,rgba(9,9,9,0.88)_93%,var(--scene-veil-end)_100%)]"
+          className="pointer-events-none absolute inset-0 -z-1 bg-[linear-gradient(180deg,rgba(9,9,9,0.14)_0%,rgba(9,9,9,0.22)_50%,rgba(9,9,9,0.34)_76%,rgba(9,9,9,0.84)_93%,var(--scene-veil-end)_100%)]"
         />
 
         <div

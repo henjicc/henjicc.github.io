@@ -1,7 +1,7 @@
 /**
- * WebGL1 液态玻璃渲染器（参考 MIT 开源项目 ybouane/liquidglass 的双凸折射、色散、菲涅尔与多光源高光着色器，
- * 针对首页单背景图场景去掉 html-to-image 整页光栅化，直接按 object-fit:cover + 首屏遮罩梯度裁剪背景，
- * 并将圆角 SDF 升级为苹果连续曲率超椭圆 Squircle，同时叠加 6 轮可分离 9-tap 高斯背景模糊）。
+ * WebGL1 液态玻璃渲染器（严格遵循 MIT 开源项目 ybouane/liquidglass 的着色器与默认参数：
+ * specular = 0 消除顶部塑料白条、edgeHighlight = 0.05、fresnel = 1.0、refraction = 0.69、chromAberration = 0.05，
+ * 并按全分辨率 6 轮可分离 9-tap 高斯模糊叠加温和背景模糊，同时将圆角 SDF 升级为苹果连续曲率超椭圆 Squircle）。
  *
  * 静止时 0% GPU 占用：仅在图片就绪、窗口尺寸变化或悬停过渡期间渲染，过渡结束后自动停止帧循环。
  */
@@ -43,7 +43,6 @@ void main() {
   vec2 canvasSize = u_size + vec2(u_shadowPad * 2.0);
   vec2 sampleSize = u_size + vec2(u_samplePad * 2.0);
   v_localPx = a_pos * (canvasSize * 0.5);
-  // a_pos ∈ [-1, 1] -> 映射到带采样余量的背景纹理 UV（中心对齐，防止边沿折射采样越界）
   vec2 uvScale = canvasSize / sampleSize;
   v_uv = a_pos * 0.5 * uvScale + 0.5;
   gl_Position = vec4(a_pos, 0.0, 1.0);
@@ -56,12 +55,12 @@ uniform sampler2D u_bgTex;
 uniform sampler2D u_blurTex;
 uniform vec2 u_size;
 uniform vec2 u_sampleSize;
+uniform float u_dpr;
 uniform float u_radius;
 uniform float u_zRadius;
 uniform float u_refract;
 uniform float u_chroma;
 uniform float u_edgeHL;
-uniform float u_spec;
 uniform float u_fresnel;
 uniform float u_sat;
 uniform float u_brightness;
@@ -94,11 +93,10 @@ void main() {
   float r = min(u_radius, min(half_.x, half_.y));
   float sdf = squircleSDF(v_localPx, half_, r);
 
-  // 外阴影（接触阴影 + 柔和环境阴影）
+  // 外阴影（接触阴影 + 柔和环境阴影；WebGL +Y 向上，阴影向下偏移需 +u_shadowOffY）
   if (sdf > 0.0) {
-    // WebGL 坐标系 +Y 向上，阴影向下偏移需将采样点上移 (+u_shadowOffY)
     float sdfShadow = squircleSDF(v_localPx + vec2(0.0, u_shadowOffY), half_, r);
-    float d = max(sdfShadow - 0.8, 0.0);
+    float d = max(sdfShadow - u_dpr, 0.0);
     float spread = max(u_shadowSpread, 1.0);
     float falloff = 1.0 / (spread * spread);
     float outerShadow = exp(-d * d * falloff) * 0.65;
@@ -109,14 +107,14 @@ void main() {
   }
 
   // 抗锯齿外轮廓蒙版
-  float mask = 1.0 - smoothstep(-1.25, 0.35, sdf);
+  float mask = 1.0 - smoothstep(-1.5 * u_dpr, 0.5 * u_dpr, sdf);
   float maxD = min(half_.x, half_.y);
   float inside = -sdf;
-  float edge = smoothstep(maxD * 0.42, 0.0, inside);
+  float edge = smoothstep(maxD * 0.35, 0.0, inside);
 
-  // 通过有限差分求连续曲率倒角表面法线
+  // 倒角表面法线（步长按 DPR 缩放，确保 1x/1.5x/2x 屏幕观感一致）
   float zR = min(u_zRadius, maxD);
-  float e = 1.75;
+  float e = 2.0 * u_dpr;
   float hC = bevelHeight(inside, zR);
   float hR = bevelHeight(-squircleSDF(v_localPx + vec2(e, 0.0), half_, r), zR);
   float hL = bevelHeight(-squircleSDF(v_localPx - vec2(e, 0.0), half_, r), zR);
@@ -127,7 +125,7 @@ void main() {
 
   float depth = smoothstep(0.0, zR, inside);
 
-  // 双凸面物理折射（入射 + 出射 + 厚度透射）
+  // 双凸面物理折射（与 ybouane/liquidglass 完全一致，偏移量按 DPR 缩放）
   vec2 pxToUV = vec2(1.0, 1.0) / u_sampleSize;
   float ior = 1.5;
   float refrPow = 1.0 - 1.0 / ior;
@@ -135,13 +133,13 @@ void main() {
   vec2 exitRefr = hGrad * refrPow;
   vec2 entryRefr = hGrad * refrPow;
   vec2 throughRefr = entryRefr * thickNorm * 0.5;
-  vec2 refrPx = (exitRefr + entryRefr + throughRefr) * u_refract * 28.0;
+  vec2 refrPx = (exitRefr + entryRefr + throughRefr) * u_refract * 30.0 * u_dpr;
   vec2 centerDir = -v_localPx / max(half_, vec2(1.0));
-  refrPx += centerDir * u_refract * 3.5 * depth;
+  refrPx += centerDir * u_refract * 4.0 * u_dpr * depth;
   vec2 refr = refrPx * pxToUV;
 
-  // 边缘轻微物理色散
-  float caS = u_chroma * 16.0 * (edge * 0.75 + 0.25) * 1.8;
+  // 边缘轻微物理色散（与 ybouane/liquidglass 一致）
+  float caS = u_chroma * 18.0 * (edge * 0.7 + 0.3) * 2.0 * u_dpr;
   vec2 caD = N.xy * caS * pxToUV;
   vec2 base = clamp(v_uv + refr, vec2(0.002), vec2(0.998));
 
@@ -156,56 +154,41 @@ void main() {
     texture2D(u_blurTex, clamp(base - caD, vec2(0.002), vec2(0.998))).b
   );
 
-  // 中央保留柔和磨砂背景模糊，曲面边缘略向清晰折射过渡，体现液态玻璃立体厚度
-  float edgeMix = 1.0 - edge * 0.26;
+  // 中央采用高斯模糊背景，曲面边缘向清晰折射过渡，保留真实的液态玻璃折射质感
+  float edgeMix = 1.0 - edge * 0.20;
   vec3 col = mix(sharp, blur, edgeMix);
 
-  // 纯白通透提亮 + 轻微饱和度保留（无灰蓝偏色）
+  // 仅保留纯净背景通透感（不叠加死灰白雾，不加塑料顶部条状高光）
   col *= 1.0 + u_brightness;
   float lum = dot(col, vec3(0.299, 0.587, 0.114));
   col = mix(vec3(lum), col, 1.0 + u_sat);
-  col += vec3(0.065) * (0.65 + 0.35 * depth);
+  col *= 1.0 + 0.06 * depth;
 
-  // 菲涅尔掠射反射
-  float fres = pow(1.0 - abs(N.z), 3.6) * u_fresnel;
+  // 菲涅尔掠射反射（只在极外侧大倾角倒角亮起，形成清澈的玻璃外廓）
+  float fres = pow(1.0 - abs(N.z), 4.0) * u_fresnel;
 
-  // 多光源 Blinn-Phong 玻璃曲面高光
-  vec3 V = vec3(0.0, 0.0, 1.0);
-  vec3 L1 = normalize(vec3(0.35, 0.72, 1.0));
-  vec3 H1 = normalize(L1 + V);
-  float sp1 = pow(max(dot(N, H1), 0.0), 84.0);
-  vec3 L2 = normalize(vec3(-0.32, -0.5, 1.0));
-  vec3 H2 = normalize(L2 + V);
-  float sp2 = pow(max(dot(N, H2), 0.0), 48.0) * 0.28;
-  vec3 L4 = normalize(vec3(0.0, 0.92, 0.38));
-  vec3 H4 = normalize(L4 + V);
-  float sp4 = pow(max(dot(N, H4), 0.0), 110.0) * 0.55;
-  float totalSpec = (sp1 + sp2 + sp4) * u_spec;
-
-  // 顶部偏重的 1.25px 玻璃内描边（顺着连续曲率外轮廓完整环绕）
-  float borderWidth = 1.25;
-  float innerStroke = smoothstep(-borderWidth - 0.9, -borderWidth, sdf)
-                    * (1.0 - smoothstep(-0.9, 0.0, sdf));
-  // v_localPx.y 在 WebGL 坐标下向上为正
+  // 克制的顶部偏重 1.2px 玻璃细描边（严格遵循 ybouane/liquidglass 的克制比例）
+  float borderWidth = 1.25 * u_dpr;
+  float innerStroke = smoothstep(-borderWidth - u_dpr, -borderWidth, sdf)
+                    * (1.0 - smoothstep(-u_dpr, 0.0, sdf));
   float topBias = 0.5 + 0.5 * (v_localPx.y / max(half_.y, 1.0));
-  innerStroke *= (0.42 + 0.58 * topBias);
+  innerStroke *= (0.4 + 0.6 * topBias);
 
-  float rim = edge * u_edgeHL * 0.16;
-  float innerGlow = smoothstep(5.0, 0.0, inside) * u_edgeHL * 0.14;
-  float envRefl = (N.y * 0.5 + 0.5) * fres * 0.10;
+  float rim = edge * u_edgeHL * 0.22;
+  float innerGlow = smoothstep(5.0 * u_dpr, 0.0, inside) * u_edgeHL * 0.15;
+  float envRefl = (N.y * 0.5 + 0.5) * fres * 0.08;
 
   vec3 fin = col;
-  fin += vec3(totalSpec);
   fin += vec3(rim + innerGlow);
-  fin += vec3(innerStroke * (0.28 + u_edgeHL * 0.65));
+  fin += vec3(innerStroke * u_edgeHL * 0.85);
   fin += vec3(envRefl);
-  fin = mix(fin, vec3(1.0), fres * 0.24);
+  fin = mix(fin, vec3(1.0), fres * 0.20);
 
   gl_FragColor = vec4(fin, mask);
 }`;
 
 export const GLASS_SHADOW_PAD = 24;
-const SAMPLE_PAD = 44;
+const SAMPLE_PAD = 48;
 const BLUR_ITERATIONS = 6;
 
 interface FBO {
@@ -328,7 +311,7 @@ export class HeroLiquidGlassEngine {
     this.blurH = h;
   }
 
-  /** 裁剪首屏背景图 + 遮罩层上传至 WebGL 并完成 6 轮高斯模糊，最后输出液态玻璃帧。 */
+  /** 裁剪首屏背景图 + 遮罩层上传至 WebGL 并完成全分辨率 6 轮高斯模糊，最后输出液态玻璃帧。 */
   updateScene(
     heroEl: HTMLElement,
     panelEl: HTMLElement,
@@ -355,7 +338,6 @@ export class HeroLiquidGlassEngine {
     ctx.save();
     ctx.scale(dpr, dpr);
 
-    // 面板左上角在 hero 内的相对坐标，再外扩 SAMPLE_PAD 供折射与模糊采样
     const ox = panelRect.left - heroRect.left - SAMPLE_PAD;
     const oy = panelRect.top - heroRect.top - SAMPLE_PAD;
     ctx.translate(-ox, -oy);
@@ -372,12 +354,12 @@ export class HeroLiquidGlassEngine {
     const { dx, dy, drawW, drawH } = coverRect(img.naturalWidth, img.naturalHeight, heroRect.width, heroRect.height, 0.5, 0.28);
     ctx.drawImage(img, dx, dy, drawW, drawH);
 
-    // 3. 与 HomePage 首屏遮罩完全一致的中性黑渐变层
+    // 3. 与 HomePage 首屏遮罩完全一致的中性黑渐变层（中下森林区留出纹理，底部平滑溶入 #090909）
     const veil = ctx.createLinearGradient(0, 0, 0, heroRect.height);
-    veil.addColorStop(0, "rgba(9,9,9,0.16)");
-    veil.addColorStop(0.48, "rgba(9,9,9,0.26)");
-    veil.addColorStop(0.78, "rgba(9,9,9,0.52)");
-    veil.addColorStop(0.93, "rgba(9,9,9,0.88)");
+    veil.addColorStop(0, "rgba(9,9,9,0.14)");
+    veil.addColorStop(0.5, "rgba(9,9,9,0.22)");
+    veil.addColorStop(0.76, "rgba(9,9,9,0.34)");
+    veil.addColorStop(0.93, "rgba(9,9,9,0.84)");
     veil.addColorStop(1, "#090909");
     ctx.fillStyle = veil;
     ctx.fillRect(ox, oy, sampleCssW, sampleCssH);
@@ -397,10 +379,8 @@ export class HeroLiquidGlassEngine {
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 1);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, this.cropCanvas);
 
-    // 半分辨率 6 轮可分离 9-tap 高斯模糊（ybouane/liquidglass 架构，blurAmount = 0.34）
-    const bw = Math.max(16, Math.round(sampleW * 0.5));
-    const bh = Math.max(16, Math.round(sampleH * 0.5));
-    this.ensureBlurFBOs(bw, bh);
+    // 与 ybouane/liquidglass 一致的全分辨率 6 轮可分离 9-tap 高斯模糊（blurAmount = 0.25）
+    this.ensureBlurFBOs(sampleW, sampleH);
 
     gl.useProgram(this.blurP);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.quadBuf);
@@ -409,22 +389,21 @@ export class HeroLiquidGlassEngine {
     gl.vertexAttribPointer(blurPos, 2, gl.FLOAT, false, 0, 0);
     gl.uniform1i(gl.getUniformLocation(this.blurP, "u_tex"), 0);
     const uDir = gl.getUniformLocation(this.blurP, "u_dir");
-    gl.viewport(0, 0, bw, bh);
+    gl.viewport(0, 0, sampleW, sampleH);
 
-    const blurAmount = 0.34;
+    const blurAmount = 0.25;
+    const spread = blurAmount * 2.5 * dpr;
     let srcTex = this.bgTex;
     for (let i = 0; i < BLUR_ITERATIONS; i++) {
-      const step = (1 + i * 0.85) * blurAmount * 2.2;
-      // 水平 Pass -> blurA
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.blurA!.fbo);
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, srcTex);
-      gl.uniform2f(uDir, step / bw, 0);
+      gl.uniform2f(uDir, spread / sampleW, 0);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-      // 垂直 Pass -> blurB
+
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.blurB!.fbo);
       gl.bindTexture(gl.TEXTURE_2D, this.blurA!.tex);
-      gl.uniform2f(uDir, 0, step / bh);
+      gl.uniform2f(uDir, 0, spread / sampleH);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       srcTex = this.blurB!.tex;
     }
@@ -448,7 +427,7 @@ export class HeroLiquidGlassEngine {
     return true;
   }
 
-  /** 仅重绘玻璃片元着色器（悬停亮度/高光过渡时无需重新裁剪或重算模糊）。 */
+  /** 仅重绘玻璃片元着色器（悬停亮度微抬时无需重新裁剪或重算模糊）。 */
   drawGlass(hover = 0) {
     if (this.destroyed || !this.bgTex || !this.blurB) return;
     const gl = this.gl;
@@ -473,20 +452,20 @@ export class HeroLiquidGlassEngine {
 
     gl.uniform2f(gl.getUniformLocation(this.glassP, "u_size"), this.lastPanelW * dpr, this.lastPanelH * dpr);
     gl.uniform2f(gl.getUniformLocation(this.glassP, "u_sampleSize"), this.lastSampleW * dpr, this.lastSampleH * dpr);
+    gl.uniform1f(gl.getUniformLocation(this.glassP, "u_dpr"), dpr);
     gl.uniform1f(gl.getUniformLocation(this.glassP, "u_shadowPad"), GLASS_SHADOW_PAD * dpr);
     gl.uniform1f(gl.getUniformLocation(this.glassP, "u_samplePad"), SAMPLE_PAD * dpr);
     gl.uniform1f(gl.getUniformLocation(this.glassP, "u_radius"), this.lastRadius * dpr);
-    gl.uniform1f(gl.getUniformLocation(this.glassP, "u_zRadius"), 26 * dpr);
-    gl.uniform1f(gl.getUniformLocation(this.glassP, "u_refract"), 0.72);
-    gl.uniform1f(gl.getUniformLocation(this.glassP, "u_chroma"), 0.055);
-    gl.uniform1f(gl.getUniformLocation(this.glassP, "u_edgeHL"), 0.24 + hover * 0.08);
-    gl.uniform1f(gl.getUniformLocation(this.glassP, "u_spec"), 0.22 + hover * 0.1);
+    gl.uniform1f(gl.getUniformLocation(this.glassP, "u_zRadius"), 18 * dpr);
+    gl.uniform1f(gl.getUniformLocation(this.glassP, "u_refract"), 0.69);
+    gl.uniform1f(gl.getUniformLocation(this.glassP, "u_chroma"), 0.05);
+    gl.uniform1f(gl.getUniformLocation(this.glassP, "u_edgeHL"), 0.07 + hover * 0.04);
     gl.uniform1f(gl.getUniformLocation(this.glassP, "u_fresnel"), 1.0);
-    gl.uniform1f(gl.getUniformLocation(this.glassP, "u_sat"), 0.16);
-    gl.uniform1f(gl.getUniformLocation(this.glassP, "u_brightness"), 0.14 + hover * 0.08);
-    gl.uniform1f(gl.getUniformLocation(this.glassP, "u_shadowAlpha"), 0.34);
-    gl.uniform1f(gl.getUniformLocation(this.glassP, "u_shadowSpread"), 14 * dpr);
-    gl.uniform1f(gl.getUniformLocation(this.glassP, "u_shadowOffY"), 4 * dpr);
+    gl.uniform1f(gl.getUniformLocation(this.glassP, "u_sat"), 0.08);
+    gl.uniform1f(gl.getUniformLocation(this.glassP, "u_brightness"), 0.06 + hover * 0.07);
+    gl.uniform1f(gl.getUniformLocation(this.glassP, "u_shadowAlpha"), 0.30);
+    gl.uniform1f(gl.getUniformLocation(this.glassP, "u_shadowSpread"), 12 * dpr);
+    gl.uniform1f(gl.getUniformLocation(this.glassP, "u_shadowOffY"), 2 * dpr);
 
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }

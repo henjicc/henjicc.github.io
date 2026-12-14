@@ -14,7 +14,7 @@ export const biliSpace: SiteLink = {
  * 关闭时 /works/ 不注册路由，构建不生成它，访问落到 404。视频数据和每天的拉取照旧，频道数据还要用。
  */
 export const showVideos: boolean = false;
-/** 首页和关于页的频道数据（粉丝、获赞、播放）。 */
+/** 关于页的频道数据（粉丝、获赞、播放）。 */
 export const showChannelStats: boolean = true;
 
 export const sayIt = {

@@ -1,9 +1,9 @@
 import { ArrowRight, ArrowUpRight, ChevronDown } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import type { VideosFile } from "~/content/schema";
-import { sayIt, showChannelStats, showVideos, site } from "~/content/site";
-import { formatCount, formatDate } from "~/content/videos";
+import { sayIt, showVideos, site } from "~/content/site";
+import { formatDate } from "~/content/videos";
 import { ExternalLink } from "~/shell/links";
 import { prefersReducedMotion } from "~/shell/media";
 import { cn } from "~/ui/lib/utils";
@@ -14,44 +14,6 @@ import { Wordmark } from "~/ui/wordmark";
 import { sceneUrl, sceneWebpUrl } from "./scene";
 import { ToolGrid } from "./ToolGrid";
 import { VideoItem } from "./VideoItem";
-
-/** 频道数据自然散文呈现（替代仪表盘式三栏 KPI 卡片）。 */
-function ChannelProse({ profile }: { profile: VideosFile["profile"] }) {
-  const parts: ReactNode[] = [];
-  if (profile.followers !== null) {
-    parts.push(
-      <span key="followers">
-        在哔哩哔哩有 <b className="font-num font-bold text-on-scene tabular-nums">{formatCount(profile.followers)}</b> 朋友关注
-      </span>,
-    );
-  }
-  if (profile.totalViews !== null) {
-    parts.push(
-      <span key="views">
-        视频累计播放 <b className="font-num font-bold text-on-scene tabular-nums">{formatCount(profile.totalViews)}</b> 次
-      </span>,
-    );
-  }
-  if (profile.likes !== null) {
-    parts.push(
-      <span key="likes">
-        获赞 <b className="font-num font-bold text-on-scene tabular-nums">{formatCount(profile.likes)}</b>
-      </span>,
-    );
-  }
-  if (!parts.length) return null;
-  return (
-    <p className="mt-[clamp(10px,0.85vw,22px)] mb-0 animate-mist-in text-[clamp(15px,1.18vw,30px)] leading-[1.68] font-normal text-on-scene/80 [animation-delay:140ms]">
-      {parts.map((part, i) => (
-        <span key={i}>
-          {i > 0 ? "，" : null}
-          {part}
-        </span>
-      ))}
-      。
-    </p>
-  );
-}
 
 /**
  * 首屏背景照片：
@@ -77,7 +39,6 @@ function HeroBackdrop() {
 }
 
 export function HomePage({ data }: { data: VideosFile }) {
-  const [bili, ...others] = site.social;
   const [latest, ...recent] = data.videos;
   const feature = showVideos && latest;
 
@@ -146,26 +107,15 @@ export function HomePage({ data }: { data: VideosFile }) {
             <p className="mt-[clamp(16px,1.35vw,34px)] mb-0 max-w-[34em] animate-mist-in text-[clamp(19px,1.55vw,42px)] leading-[1.5] font-bold tracking-[0.015em] text-on-scene/95 [animation-delay:70ms]">
               {site.tagline}
             </p>
-            {showChannelStats ? <ChannelProse profile={data.profile} /> : null}
             <nav
               aria-label="社交平台"
               className="mt-[clamp(22px,1.9vw,46px)] flex flex-wrap items-center gap-[clamp(10px,0.85vw,20px)]"
             >
-              {bili ? (
-                <ExternalLink
-                  link={bili}
-                  className="focus-ring press group inline-flex h-[clamp(44px,2.85vw,70px)] animate-mist-in items-center gap-[0.55em] rounded-lg border border-[rgba(255,255,255,0.24)] bg-[rgba(255,255,255,0.10)] px-[clamp(16px,1.3vw,32px)] text-[clamp(15px,1.04vw,26px)] font-bold tracking-[0.01em] text-on-scene shadow-inner-light [backdrop-filter:blur(20px)_saturate(1.35)] [animation-delay:200ms] transition-[background-color,border-color,color,scale,translate] duration-(--dur-base) ease-out hover:-translate-y-0.5 hover:border-[rgba(255,255,255,0.48)] hover:bg-[rgba(255,255,255,0.18)]"
-                >
-                  <SocialIcon id={bili.id} className="opacity-95 transition-opacity duration-(--dur-base) ease-out group-hover:opacity-100" />
-                  <span>{bili.label}</span>
-                  <ArrowUpRight aria-hidden className="size-[0.9em] opacity-75 transition-[translate,opacity] duration-(--dur-base) ease-out group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:opacity-100" />
-                </ExternalLink>
-              ) : null}
-              {others.map((link) => (
+              {site.social.map((link) => (
                 <ExternalLink
                   key={link.id}
                   link={link}
-                  className="focus-ring press group inline-flex h-[clamp(44px,2.85vw,70px)] animate-mist-in items-center gap-[0.55em] rounded-lg border border-[rgba(255,255,255,0.16)] bg-[rgba(14,16,16,0.40)] px-[clamp(16px,1.3vw,32px)] text-[clamp(15px,1.04vw,26px)] font-bold tracking-[0.01em] text-on-scene/88 shadow-inner-light [backdrop-filter:blur(20px)_saturate(1.35)] [animation-delay:200ms] transition-[background-color,border-color,color,scale,translate] duration-(--dur-base) ease-out hover:-translate-y-0.5 hover:border-[rgba(255,255,255,0.36)] hover:bg-[rgba(255,255,255,0.11)] hover:text-on-scene"
+                  className="focus-ring press group inline-flex h-[clamp(44px,2.85vw,70px)] animate-mist-in items-center gap-[0.55em] rounded-lg border border-[rgba(255,255,255,0.16)] bg-[rgba(14,16,16,0.40)] px-[clamp(16px,1.3vw,32px)] text-[clamp(15px,1.04vw,26px)] font-bold tracking-[0.01em] text-on-scene/88 shadow-inner-light [backdrop-filter:blur(20px)_saturate(1.35)] [animation-delay:140ms] transition-[background-color,border-color,color,scale,translate] duration-(--dur-base) ease-out hover:-translate-y-0.5 hover:border-[rgba(255,255,255,0.36)] hover:bg-[rgba(255,255,255,0.11)] hover:text-on-scene"
                 >
                   <SocialIcon id={link.id} className="opacity-85 transition-opacity duration-(--dur-base) ease-out group-hover:opacity-100" />
                   <span>{link.label}</span>
@@ -191,7 +141,7 @@ export function HomePage({ data }: { data: VideosFile }) {
 
         {/* 首屏底部主推条：与上方平台按钮保持完全一致的毛玻璃模糊度与清透层次 */}
         <div className="wrap relative z-1 mt-[clamp(24px,2.4vw,42px)]">
-          <div className="squircle-cta group/glass relative flex w-full max-w-[min(100%,72rem)] animate-mist-in flex-col gap-3.5 rounded-[22px] border border-[rgba(255,255,255,0.22)] bg-[rgba(255,255,255,0.08)] px-4 py-3.5 shadow-inner-light [backdrop-filter:blur(20px)_saturate(1.35)] [animation-delay:260ms] transition-[background-color,border-color] duration-(--dur-base) ease-out hover:border-[rgba(255,255,255,0.36)] hover:bg-[rgba(255,255,255,0.12)] sm:flex-row sm:items-center sm:justify-between sm:gap-5 sm:px-5 sm:py-4">
+          <div className="squircle-cta group/glass relative flex w-full max-w-[min(100%,72rem)] animate-mist-in flex-col gap-3.5 rounded-[22px] border border-[rgba(255,255,255,0.22)] bg-[rgba(255,255,255,0.08)] px-4 py-3.5 shadow-inner-light [backdrop-filter:blur(20px)_saturate(1.35)] [animation-delay:200ms] transition-[background-color,border-color] duration-(--dur-base) ease-out hover:border-[rgba(255,255,255,0.36)] hover:bg-[rgba(255,255,255,0.12)] sm:flex-row sm:items-center sm:justify-between sm:gap-5 sm:px-5 sm:py-4">
             <div className="flex min-w-0 items-center gap-3.5 sm:gap-4">
               <SayItIcon
                 size={48}

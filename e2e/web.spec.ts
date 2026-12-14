@@ -68,7 +68,7 @@ test.describe("不显示视频时", () => {
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1, name: "痕继痕迹" })).toBeVisible();
     await expect(page.locator("header").first().getByText("痕继痕迹")).toHaveCount(0);
-    await expect(page.getByText(/朋友关注/)).toBeVisible();
+    await expect(page.getByText(/朋友关注/)).toHaveCount(0);
     const socialLinks = page.getByRole("navigation", { name: "社交平台" }).getByRole("link");
     await expect(socialLinks).toHaveText(["哔哩哔哩", "抖音", "小红书", "YouTube"]);
     await expect(page.locator('a[href="https://sayit.henjihenji.com/"]').first()).toBeVisible();

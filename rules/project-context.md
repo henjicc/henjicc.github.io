@@ -48,6 +48,7 @@ template_version: 27
 - Cloudflare Pages 项目 `henji`（henjicc 这个 Cloudflare 账户）连接本仓库：生产分支 `main`，自动部署；构建命令 `npm run build:web`，输出目录 `build/client`，构建镜像 v3，环境变量 `NODE_VERSION=24`。其他分支自动生成预览地址。域名为 `henjihenji.com`、`www.henjihenji.com`、`henji.pages.dev`，DNS 也托管在这个账户。另一个 Cloudflare 账户里没有本站。上线那次的生产构建日志：Node 24.22.1，拉 B 站视频数据被 412 拦了 5 次后成功。
 - GitHub Pages：2026-11-24 作者决定关掉，不再发布本仓库。
 - 预览项目：Cloudflare Pages 的 `henji-next`（henjicc 账户），只构建 `rebuild` 分支，`NODE_VERSION=24`，https://henji-next.pages.dev 。`henji` 本身已给每个分支生成预览，这个项目已经多余；删不删由作者决定。
+- 独立静态源站自动同步：`.github/workflows/deploy-ecs.yml` 在推送 `main`（或手动于 `main` 分支触发）时先跑 `.githooks/pre-commit --all` 与 `npm run build:web`，再将 `build/client` 增量同步到独立静态源站；所有连接与目标路径信息均存在仓库 Secrets（`ECS_HOST` / `ECS_USER` / `ECS_SSH_KEY` / `ECS_SSH_KNOWN_HOSTS` / `ECS_REMOTE_DIR`），不写入仓库文件。
 - 视频定时更新：`.github/workflows/update-videos.yml` 每天调一次 Cloudflare Pages 部署钩子，但钩子和仓库 Secret `CF_PAGES_DEPLOY_HOOK` 没建（视频不显示期间用不到），工作流没有 Secret 时只提示、正常退出。
 - B 站 TOY：已有“转个格式”（`gszh`）；第 0 阶段的探针“痕迹工具箱测试”（`henji-toy-probe`，密码访问，id 58660860469248）已提交审核。发布用 B 站官方 Toy CLI（`toy create` / `toy update`）。工具箱和单个工具的 TOY 作者决定暂不发布，包用 `npm run toy -- <目标>` 打。`npm run toy` 只打包、检查、生成封面图标，`--preview` / `--publish` 只打印要执行的 CLI 命令，由作者确认后自己运行；每个 TOY 的 id 和路径记在 `toy/<目标>.json`，路径发布后不能改。第 0 阶段的探针包在 `.local/toy-probe/`（不进仓库）。
 - 品牌：Logo 是“C”形线框，路径在 `src/ui/logo-path.ts`（取自 `icons/favicon.svg`，也是网站图标）。品牌色是 Logo 渐变里的天蓝，rgb(0,160,234) → rgb(6,182,255)，设计系统里叫 `sky`。
@@ -56,7 +57,7 @@ template_version: 27
 
 ## 已知陷阱
 
-- **推送 `main` 就是上线。** Cloudflare Pages 会自动构建并发布 `main`，所以推送前要用户确认（见下方协作例外）。
+- **推送 `main` 就是上线。** Cloudflare Pages 会自动构建并发布 `main`，`.github/workflows/deploy-ecs.yml` 也会同步独立静态源站，所以推送前要用户确认（见下方协作例外）。
 - 只有构建产物 `build/client` 会被公开访问，仓库根目录的文件不再直接发布。要随网站发布的静态文件放 `public/`。
 - B 站图床（`i*.hdslb.com`）对带第三方 Referer 的请求返回 403，封面和头像的 `<img>` 必须 `referrerpolicy="no-referrer"`（`VideoCard` 已写死）。
 - 首页首屏脚本预算 gzip 145KB（开发方案第 11 节），`build:web` 最后由 `scripts/home-budget.ts` 检查，超了构建失败。大块数据走路由 `loader`，重的代码按需加载。

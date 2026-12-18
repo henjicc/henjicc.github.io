@@ -1,5 +1,6 @@
 import { site } from "~/content/site";
 import { Logo } from "~/ui/logo";
+import { isToy } from "./env";
 import { ExternalLink } from "./links";
 
 export function Footer() {
@@ -18,10 +19,22 @@ export function Footer() {
           />
         ))}
       </nav>
-      {/* 年份在预渲染和访问时可能跨年，不算错误。 */}
-      <span className="md:ml-auto" suppressHydrationWarning>
-        © {new Date().getFullYear()} {site.name}
-      </span>
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-1 md:ml-auto">
+        {!isToy && site.icp ? (
+          <a
+            href={site.icp.href}
+            target="_blank"
+            rel="noreferrer"
+            className="focus-ring inline-flex items-center rounded-xs text-ink-faint transition-colors duration-(--dur-quick) hover:text-ink max-md:min-h-11"
+          >
+            {site.icp.label}
+          </a>
+        ) : null}
+        {/* 年份在预渲染和访问时可能跨年，不算错误。 */}
+        <span suppressHydrationWarning>
+          © {new Date().getFullYear()} {site.name}
+        </span>
+      </div>
     </footer>
   );
 }

@@ -14,6 +14,12 @@ export const siteSchema = z.object({
   tagline: z.string().min(1),
   bilibiliUid: z.string().regex(/^\d+$/),
   social: z.array(siteLinkSchema).min(1),
+  icp: z
+    .object({
+      label: z.string().min(1),
+      href: z.url({ protocol: /^https$/ }),
+    })
+    .optional(),
 });
 
 // 视频数据（src/content/videos.json，由 scripts/fetch-videos.ts 生成）。只存页面用到的字段：

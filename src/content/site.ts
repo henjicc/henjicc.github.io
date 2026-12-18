@@ -39,4 +39,5 @@ export const site = {
     { id: "xiaohongshu", label: "小红书", href: "https://www.xiaohongshu.com/user/profile/5fb11f8c000000000101ee79" },
     { id: "youtube", label: "YouTube", href: "https://www.youtube.com/@henji" },
   ],
+  icp: { label: "苏ICP备2026104281号-1", href: "https://beian.miit.gov.cn/" },
 } satisfies SiteContent;

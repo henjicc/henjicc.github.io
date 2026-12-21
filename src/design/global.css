@@ -1004,6 +1004,185 @@
 .group:hover .card-sayit-bar {
   animation: card-sayit-pulse 1.1s ease-in-out 2;
 }
+.card-ps-stage {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  width: 82%;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: #111113;
+  box-shadow: 0 14px 34px rgb(0 0 0 / 0.55);
+  border: 1px solid var(--line-strong);
+}
+.card-ps-bar {
+  display: flex;
+  height: 20px;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+  background: #17171a;
+  padding-inline: 8px;
+}
+.card-ps-badge {
+  border-radius: 3px;
+  border: 1px solid rgb(49 168 255 / 0.45);
+  background: #001e36;
+  padding-inline: 4px;
+  font-size: 8px;
+  line-height: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #31a8ff;
+}
+.card-ps-rail {
+  display: flex;
+  width: 20px;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  border-right: 1px solid color-mix(in srgb, var(--line) 65%, transparent);
+  background: #151518;
+  padding-block: 8px;
+}
+.card-ps-rail > span {
+  display: block;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: rgb(255 255 255 / 0.14);
+  transition: background-color var(--dur-base) var(--ease-out);
+}
+.card-ps-rail > span[data-active] {
+  background: rgb(9 168 247 / 0.8);
+}
+.group:hover .card-ps-rail > span[data-active] {
+  background: #09a8f7;
+}
+.card-ps-canvas {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background-color: #0e0e10;
+}
+.card-ps-canvas::before {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 50%, rgb(9 168 247 / 0.16) 0%, transparent 66%);
+  opacity: 0.7;
+  transition: opacity var(--dur-gentle) var(--ease-out);
+}
+.group:hover .card-ps-canvas::before {
+  opacity: 1;
+}
+.card-ps-marquee {
+  position: relative;
+  display: grid;
+  width: 72%;
+  height: 70%;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 4px;
+  border: 1px dashed rgb(255 255 255 / 0.45);
+  background: rgb(9 168 247 / 0.04);
+  transition:
+    border-color var(--dur-base) var(--ease-out),
+    background-color var(--dur-base) var(--ease-out),
+    box-shadow var(--dur-base) var(--ease-out);
+}
+.group:hover .card-ps-marquee {
+  border-color: rgb(9 168 247 / 0.85);
+  background-color: rgb(9 168 247 / 0.09);
+  box-shadow: 0 0 18px rgb(9 168 247 / 0.2);
+}
+.card-ps-mark {
+  position: relative;
+  z-index: 1;
+  height: 34px;
+  width: auto;
+  filter: drop-shadow(0 6px 16px rgb(9 168 247 / 0.34));
+  transition: transform var(--dur-base) var(--ease-out);
+}
+.group:hover .card-ps-mark {
+  transform: translate3d(0, -2px, 0) scale(1.07);
+}
+.card-ps-sheen {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(108deg, transparent 22%, rgb(9 168 247 / 0.28) 50%, transparent 78%);
+  transform: translate3d(-120%, 0, 0);
+  opacity: 0;
+}
+.card-ps-layers {
+  display: flex;
+  width: 44px;
+  flex: none;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  border-left: 1px solid color-mix(in srgb, var(--line) 65%, transparent);
+  background: #151518;
+  padding-inline: 6px;
+}
+.card-ps-layers > div {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 3px;
+  border: 1px solid rgb(255 255 255 / 0.08);
+  background: rgb(255 255 255 / 0.03);
+  padding: 4px;
+}
+.card-ps-layers > div > i {
+  display: block;
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 2px;
+  background: rgb(255 255 255 / 0.18);
+}
+.card-ps-layers > div > span {
+  display: block;
+  height: 4px;
+  flex: 1;
+  border-radius: 9999px;
+  background: rgb(255 255 255 / 0.15);
+}
+.card-ps-layers > div[data-ai] {
+  border-color: rgb(9 168 247 / 0.4);
+  background: rgb(9 168 247 / 0.12);
+  opacity: 0.75;
+  transition:
+    opacity var(--dur-base) var(--ease-out),
+    border-color var(--dur-base) var(--ease-out),
+    background-color var(--dur-base) var(--ease-out),
+    transform var(--dur-base) var(--ease-out);
+}
+.card-ps-layers > div[data-ai] > i {
+  background: rgb(9 168 247 / 0.85);
+}
+.card-ps-layers > div[data-ai] > span {
+  background: rgb(9 168 247 / 0.7);
+}
+.group:hover .card-ps-sheen {
+  animation: scan-sweep 1.25s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.group:hover .card-ps-layers > div[data-ai] {
+  opacity: 1;
+  border-color: rgb(9 168 247 / 0.78);
+  background-color: rgb(9 168 247 / 0.22);
+  transform: translate3d(0, -1px, 0);
+}
 .group:hover .card-bt-badge {
   animation: card-bt-badge 1.35s ease-out forwards;
 }

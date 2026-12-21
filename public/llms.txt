@@ -6,6 +6,7 @@
 - 小工具列表：https://www.henjihenji.com/tools/
 - 关于作者：https://www.henjihenji.com/about/
 - 开源桌面 AI 语音工具「说吧!」(SayIt)：https://sayit.henjihenji.com/（详情见 https://sayit.henjihenji.com/llms.txt ）
+- Photoshop AI 生图与修图插件「痕迹 AI（Photoshop 版）」：https://henjihenji.com/t/henji-ai-ps/
 
 ## 在线浏览器小工具（免费、即开即用）
 
@@ -16,11 +17,14 @@
 3. **批量文本处理**：https://www.henjihenji.com/tools/batch-text/
    - 默认纯本地规则与正则流水线批量清洗文本，支持实时 Diff 对照与剪贴板粘贴；同时支持自备大模型 API 批量改写、翻译与总结。
 
-## 桌面端开源产品
+## 桌面端与插件开源产品
 
 - **说吧! (SayIt)**：https://sayit.henjihenji.com/
   - 开源免费的全能 AI 语音桌面工具（Windows 10/11 x64、macOS 15.5+ Apple Silicon），支持全离线语音识别与独家微调的 `SayIt-Polish` 润色模型、主流在线模型与 `.sayit` 插件、晃鼠悬浮球、选区改写、看屏智能助手及音视频字幕生成校对。
   - GitHub 仓库：https://github.com/henjicc/say-it
+- **痕迹 AI（Photoshop 版）**：https://henjihenji.com/t/henji-ai-ps/
+  - 开源免费的 Photoshop AI 生图与修图插件（UXP），支持多云端主流图像模型、本地 ComfyUI 工作流、选区生图/改图/扩图/消除与自动对齐校色。
+  - GitHub 仓库：https://github.com/henjicc/henji-ai-ps
 
 ## 作者社交主页
 

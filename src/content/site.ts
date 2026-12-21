@@ -29,6 +29,15 @@ export const sayIt = {
   keywords: ["sb", "sayit", "say-it", "语音", "听写", "字幕"],
 } as const;
 
+export const henjiAiPs = {
+  id: "henji-ai-ps",
+  name: "痕迹 AI（PS 版）",
+  summary: "Photoshop AI 生图与修图插件，支持多云端模型、本地 ComfyUI 与自动对齐校色。",
+  href: "https://henjihenji.com/t/henji-ai-ps/",
+  github: "https://github.com/henjicc/henji-ai-ps",
+  keywords: ["ps", "photoshop", "ai", "henji", "hj", "痕迹", "生图", "修图", "扩图", "comfyui"],
+} as const;
+
 export const site = {
   name: "痕继痕迹",
   tagline: "AI 科技区 UP 主。做视频，也写点趁手的小工具。",

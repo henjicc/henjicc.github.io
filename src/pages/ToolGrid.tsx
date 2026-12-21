@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
-import { sayIt } from "~/content/site";
+import { henjiAiPs, sayIt } from "~/content/site";
 import { isToy } from "~/shell/env";
 import { prefersReducedMotion } from "~/shell/media";
 import { toolPath } from "~/tools/lookup";
 import { tools } from "~/tools/registry";
+import { HenjiAiPsIcon } from "~/ui/henji-ai-ps-icon";
 import { cn } from "~/ui/lib/utils";
 import { SayItIcon } from "~/ui/sayit-icon";
 import { ToolCard } from "~/ui/tool-card";
@@ -36,6 +37,48 @@ function SayItStage() {
           ))}
         </span>
         <span className="font-medium tracking-[0.02em] text-ink/88">说了，就写好了</span>
+      </div>
+    </div>
+  );
+}
+
+const PS_TOOLS = [0, 1, 2, 3] as const;
+const PS_LAYERS = [0, 1, 2] as const;
+
+/** 痕迹 AI（PS 版）微场景：暗灰 Photoshop 工作区中呈示选区虚线框、品牌标识与右侧图层叠层；悬停时选区泛起流光并点亮顶部 AI 图层。 */
+function HenjiAiPsStage() {
+  return (
+    <div className="card-ps-stage select-none">
+      <div className="card-ps-bar">
+        <div className="flex items-center gap-1.5">
+          <span className="card-ps-badge">Ps</span>
+          <span className="h-1 w-9 rounded-full bg-white/14" />
+        </div>
+        <span aria-hidden className="size-1.5 rounded-full bg-[#09A8F7]/75" />
+      </div>
+
+      <div className="flex min-h-0 flex-1">
+        <div aria-hidden className="card-ps-rail">
+          {PS_TOOLS.map((n) => (
+            <span key={n} data-active={n === 1 || undefined} />
+          ))}
+        </div>
+
+        <div className="stage-dots card-ps-canvas">
+          <div className="card-ps-marquee">
+            <span aria-hidden className="card-ps-sheen" />
+            <HenjiAiPsIcon size={34} className="card-ps-mark" />
+          </div>
+        </div>
+
+        <div aria-hidden className="card-ps-layers">
+          {PS_LAYERS.map((n) => (
+            <div key={n} data-ai={n === 0 || undefined}>
+              <i />
+              <span />
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   );
@@ -196,7 +239,7 @@ const toolStages: Record<string, () => ReactNode> = {
 };
 
 /**
- * 动态工具网格：3 个工具时桌面 3 列，未来扩展到 4 个工具时自动切 2×2 / 超宽 4 列对称排版，TOY 保持 2 列。
+ * 动态工具网格：4 个工具时超宽 4 列对称排版，其余桌面 3 列舒展排版，TOY 保持 2 列。
  * scrollReveal 开启时（首页第二屏），卡片滚入视口再交错浮现。
  */
 export function ToolGrid({ scrollReveal = false, className }: { scrollReveal?: boolean; className?: string }) {
@@ -266,10 +309,15 @@ export function ToolGrid({ scrollReveal = false, className }: { scrollReveal?: b
     return () => observer.disconnect();
   }, [scrollReveal]);
 
-  const showSayIt = !isToy;
-  const totalCount = (showSayIt ? 1 : 0) + tools.length;
+  const showExternal = !isToy;
+  const externalCount = showExternal ? 2 : 0;
+  const totalCount = externalCount + tools.length;
   const desktopCols = !isToy ? (totalCount === 4 ? "xl:grid-cols-4" : "lg:grid-cols-3") : undefined;
-  const offset = showSayIt ? 1 : 0;
+
+  const delayStyle = (order: number): CSSProperties =>
+    revealState
+      ? { transitionDelay: revealState === "visible" ? `${order * 95}ms` : "0ms" }
+      : { animationDelay: `${Math.min(order * 65, 240)}ms` };
 
   return (
     <div
@@ -278,20 +326,32 @@ export function ToolGrid({ scrollReveal = false, className }: { scrollReveal?: b
       onPointerLeave={handlePointerLeave}
       className={cn("grid grid-cols-1 gap-5 sm:grid-cols-2 md:gap-6 min-[120rem]:gap-8", desktopCols, className)}
     >
-      {showSayIt ? (
-        <ToolCard
-          id={sayIt.id}
-          name={sayIt.name}
-          summary={sayIt.summary}
-          href={sayIt.href}
-          stage={<SayItStage />}
-          revealState={revealState}
-          className={!scrollReveal ? "animate-mist-in" : undefined}
-          style={revealState ? { transitionDelay: "0ms" } : { animationDelay: "0ms" }}
-        />
+      {showExternal ? (
+        <>
+          <ToolCard
+            id={sayIt.id}
+            name={sayIt.name}
+            summary={sayIt.summary}
+            href={sayIt.href}
+            stage={<SayItStage />}
+            revealState={revealState}
+            className={!scrollReveal ? "animate-mist-in" : undefined}
+            style={delayStyle(0)}
+          />
+          <ToolCard
+            id={henjiAiPs.id}
+            name={henjiAiPs.name}
+            summary={henjiAiPs.summary}
+            href={henjiAiPs.href}
+            stage={<HenjiAiPsStage />}
+            revealState={revealState}
+            className={!scrollReveal ? "animate-mist-in" : undefined}
+            style={delayStyle(1)}
+          />
+        </>
       ) : null}
       {tools.map((t, idx) => {
-        const order = idx + offset;
+        const order = idx + externalCount;
         return (
           <ToolCard
             key={t.id}
@@ -304,11 +364,7 @@ export function ToolGrid({ scrollReveal = false, className }: { scrollReveal?: b
             stage={toolStages[t.id]?.()}
             revealState={revealState}
             className={!scrollReveal ? "animate-mist-in" : undefined}
-            style={
-              revealState
-                ? { transitionDelay: revealState === "visible" ? `${order * 95}ms` : "0ms" }
-                : { animationDelay: `${Math.min(order * 65, 240)}ms` }
-            }
+            style={delayStyle(order)}
           />
         );
       })}

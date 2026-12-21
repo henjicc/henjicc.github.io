@@ -29,7 +29,7 @@ template_version: 27
   - **去卡片化统一工具工作台**：三款小工具统一采用通栏平面架构（左参数面 + `1px` 细分隔线 + 右暗房主舞台，支持顶栏右上角操作区 / 舞台居中操作区与顶部分类轻分页），拒绝卡片套卡片；「加个水印」支持画布直拖（自动匹配九宫格/平铺无缝平移）、滚轮缩放/`Shift`+滚轮旋转与 WebGPU 直出交换链加速；「随机抽取」支持多格式表格/文本/JSON 名单解析导入、导入旁原地「生成号码」浮层、无横线特粗单行大字、右侧舞台居中主按钮+真全屏按钮、隐藏左下人数与隐私提示，以及 WebGPU 加速流光 + 3D 金属礼花动效（静止休眠 0% GPU，无感回退 Canvas 2D）；「批量文本处理」默认进入纯本地规则流水线模式（内置 6 类规则积木与 5 套预设、支持正则标志与实时红删绿增 Diff / 左右对照 / 底部文件胶卷条与全局 `Ctrl+V` 粘贴），同时完整保留「AI 处理」与「导出」分页，支持先本地清洗再一键送入 AI 队列；工具列表页与首页工具网格去掉「浏览器本地 / 自备模型接口」小字，支持 3/4+ 工具动态列排版，卡片微场景与真实工具 UI 一一契合且全站采用零瞬移丝滑过渡。
   - **16:9 宽屏与 4K 100% 缩放适配**：`.wrap` 采用流式左右留白（`clamp(44px, 6.5vw, 240px)`，不再锁死 1140px 居中），标题与正文随视口流式放大，确保宽屏下文字靠左舒展、字号清晰。
   - **去产品化外壳与瞬时导航**：顶栏去掉左上角 Logo 与站点名，改为左侧直出无底块沉浸式导航（`首页 / 小工具 / 关于`，桌面与移动端一致直接展示），工具页左侧保留「首页 / 小工具 / 当前工具」面包屑与「切换工具」弹层；去掉顶栏搜索框（保留 `Ctrl/⌘ + K` 快捷命令面板）与主题切换按钮；页脚保留左侧 Logo + 站点名、平台链接与右下角版权信息（字体声明保留在关于页「开源许可」），去掉“想要别的小工具”引导条；栏目链接预取（`prefetch="render"`）、工具卡悬停预取（`prefetch="intent"`），并去掉会冻结 4K 画面的全屏 View Transition。
-  - **两幕全屏首页与动效**：第一幕为 100% 视口封面（188B 内联极轻占位底图 LQIP + `BG01.webp` 路由 preload / `<picture>` 直出同步呈现，无 JS 透明门禁与 950ms 模糊延迟、「演示创黑 FLY」矢量字标 `icons/wordmark.svg`、带单色平台图标精灵 `icons/social.svg` 的等权外链按钮、首屏底部「说吧!」原生毛玻璃细描边主推条与正中淡淡向下引导箭头）；第二幕为相对全屏的情绪网格小工具展区（首位展示桌面端开源语音工具「说吧!」官方连续曲率 SVG 图标微场景，随后排列 3 款浏览器小工具，4 卡对称排版，滚动进入视口时交错浮现，带鼠标跟随微光）。
+  - **两幕全屏首页与动效**：第一幕为 100% 视口封面（188B 内联极轻占位底图 LQIP + `BG01.webp` 路由 preload / `<picture>` 直出同步呈现，无 JS 透明门禁与 950ms 模糊延迟、「演示创黑 FLY」矢量字标 `icons/wordmark.svg`、带单色平台图标精灵 `icons/social.svg` 的等权外链按钮、首屏底部「说吧!」原生毛玻璃细描边主推条与正中淡淡向下引导箭头）；第二幕为相对全屏的情绪网格小工具展区（首位展示桌面端开源语音工具「说吧!」官方连续曲率 SVG 图标微场景，次位展示 Photoshop AI 插件「痕迹 AI（PS 版）」工作区微场景，随后排列 3 款浏览器小工具，桌面 3 列舒展排版，滚动进入视口时交错浮现，带鼠标跟随微光）。
 - 代码里的 `src/design/tokens.css` 是令牌的唯一数值来源。
 - 用户已否决、不要再出现的样式：
   - 切角（45° 斜切的角）和直角。所有元素统一用圆角，开关是圆润的轨道配圆形滑块（2026-11-24）。
@@ -52,8 +52,8 @@ template_version: 27
 - 视频定时更新：`.github/workflows/update-videos.yml` 每天调一次 Cloudflare Pages 部署钩子，但钩子和仓库 Secret `CF_PAGES_DEPLOY_HOOK` 没建（视频不显示期间用不到），工作流没有 Secret 时只提示、正常退出。
 - B 站 TOY：已有“转个格式”（`gszh`）；第 0 阶段的探针“痕迹工具箱测试”（`henji-toy-probe`，密码访问，id 58660860469248）已提交审核。发布用 B 站官方 Toy CLI（`toy create` / `toy update`）。工具箱和单个工具的 TOY 作者决定暂不发布，包用 `npm run toy -- <目标>` 打。`npm run toy` 只打包、检查、生成封面图标，`--preview` / `--publish` 只打印要执行的 CLI 命令，由作者确认后自己运行；每个 TOY 的 id 和路径记在 `toy/<目标>.json`，路径发布后不能改。第 0 阶段的探针包在 `.local/toy-probe/`（不进仓库）。
 - 品牌：Logo 是“C”形线框，路径在 `src/ui/logo-path.ts`（取自 `icons/favicon.svg`，也是网站图标）。品牌色是 Logo 渐变里的天蓝，rgb(0,160,234) → rgb(6,182,255)，设计系统里叫 `sky`。
-- 社交链接按「哔哩哔哩、抖音、小红书、YouTube」排序，均为作者公开的主页地址，属于网站内容；「说吧!」（`https://sayit.henjihenji.com/`）为作者同主体开源桌面语音工具，官网已部署于 Cloudflare Pages。
-- 允许提交媒体的目录以 `.githooks/media-allowlist` 为准：`imgs/`（场景照片 `BG01.webp` / `BG01-lqip.webp` / `BG01.jpg`，`src/pages/scene.ts` 与 `src/design/global.css` 引用）、`icons/`（网站图标 `favicon.svg`、首页矢量字标 `wordmark.svg`、单色平台图标精灵 `social.svg`、「说吧!」官方应用图标 `sayit.svg`）。
+- 社交链接按「哔哩哔哩、抖音、小红书、YouTube」排序，均为作者公开的主页地址，属于网站内容；「说吧!」（`https://sayit.henjihenji.com/`）为作者同主体开源桌面语音工具，「痕迹 AI（PS 版）」（`https://henjihenji.com/t/henji-ai-ps/`）为作者同主体开源 Photoshop AI 插件。
+- 允许提交媒体的目录以 `.githooks/media-allowlist` 为准：`imgs/`（场景照片 `BG01.webp` / `BG01-lqip.webp` / `BG01.jpg`，`src/pages/scene.ts` 与 `src/design/global.css` 引用）、`icons/`（网站图标 `favicon.svg`、首页矢量字标 `wordmark.svg`、单色平台图标精灵 `social.svg`、「说吧!」官方应用图标 `sayit.svg`、「痕迹 AI（PS 版）」品牌标识 `henji-ai-ps.svg`）。
 
 ## 已知陷阱
 

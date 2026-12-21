@@ -1,7 +1,7 @@
-import { Mic, PlayCircle } from "lucide-react";
+import { Layers, Mic, PlayCircle } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router";
-import { sayIt, showVideos } from "~/content/site";
+import { henjiAiPs, sayIt, showVideos } from "~/content/site";
 import { videoFile } from "~/content/video-data";
 import { formatDuration } from "~/content/videos";
 import { platform } from "~/platform";
@@ -56,18 +56,32 @@ export default function CommandPalette() {
         {tools.length ? (
           <CommandGroup heading="小工具">
             {!isToy ? (
-              <CommandItem
-                value={`tool:${sayIt.id}`}
-                keywords={[sayIt.name, sayIt.id, ...sayIt.keywords]}
-                onSelect={() => {
-                  setPaletteOpen(false);
-                  platform.openExternal(sayIt.href);
-                }}
-              >
-                <Mic aria-hidden />
-                <span>{sayIt.name}</span>
-                <CommandMeta>官网</CommandMeta>
-              </CommandItem>
+              <>
+                <CommandItem
+                  value={`tool:${sayIt.id}`}
+                  keywords={[sayIt.name, sayIt.id, ...sayIt.keywords]}
+                  onSelect={() => {
+                    setPaletteOpen(false);
+                    platform.openExternal(sayIt.href);
+                  }}
+                >
+                  <Mic aria-hidden />
+                  <span>{sayIt.name}</span>
+                  <CommandMeta>官网</CommandMeta>
+                </CommandItem>
+                <CommandItem
+                  value={`tool:${henjiAiPs.id}`}
+                  keywords={[henjiAiPs.name, henjiAiPs.id, ...henjiAiPs.keywords]}
+                  onSelect={() => {
+                    setPaletteOpen(false);
+                    platform.openExternal(henjiAiPs.href);
+                  }}
+                >
+                  <Layers aria-hidden />
+                  <span>{henjiAiPs.name}</span>
+                  <CommandMeta>官网</CommandMeta>
+                </CommandItem>
+              </>
             ) : null}
             {tools.map((t) => (
               <CommandItem key={t.id} value={`tool:${t.id}`} keywords={[t.name, t.id, ...t.keywords]} onSelect={() => go(isToy ? `/tools/${t.id}` : toolPath(t.id))}>

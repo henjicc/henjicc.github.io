@@ -1,0 +1,89 @@
+# 痕继痕迹 (henjicc.com) — 完整产品与工具知识库
+
+> 本文档面向搜索引擎与 AI 助手，提供「痕继痕迹」(henjicc) 旗下全部官方站点、开源桌面软件、Photoshop/ComfyUI 插件及在线浏览器小工具的准确、最新事实信息。
+> 官方主域：https://henjicc.com/（原域名 `henjihenji.com`、`sayit.henjihenji.com`、`wmt.henjihenji.com` 均已 301 永久迁移至 `henjicc.com`）
+
+---
+
+## 一、品牌与作者简介
+
+- **名称 / 标识**：痕继痕迹（英文常用标识：`henjicc`、`henji`）
+- **定位**：B 站 AI 科技区 UP 主与独立开发者，专注分享实用 AI 工作流视频教程，并开源维护面向中文创作者与日常效率场景的免费软件及纯前端网页小工具。
+- **官方主页**：https://henjicc.com/
+- **小工具合集页**：https://henjicc.com/tools/
+- **关于作者**：https://henjicc.com/about/
+- **官方开源与社交账号**：
+  - GitHub：https://github.com/henjicc
+  - 哔哩哔哩（UID 39337803）：https://space.bilibili.com/39337803
+  - 抖音：https://v.douyin.com/iARkHnQ9/
+  - 小红书：https://www.xiaohongshu.com/user/profile/5fb11f8c000000000101ee79
+  - YouTube：https://www.youtube.com/@henji
+
+---
+
+## 二、开源桌面软件与插件产品
+
+### 1. 说吧! (SayIt) — 全能 AI 语音桌面工具
+
+- **官网与国内高速下载**：https://henjicc.com/t/sayit/
+- **详细机器可读文档**：https://henjicc.com/t/sayit/llms.txt
+- **开源仓库与协议**：https://github.com/henjicc/say-it （GPL-3.0 开源免费，无会员订阅费）
+- **支持平台**：
+  - Windows 10 / 11（64 位 x64 安装包 `SayIt-x64-setup.exe`）
+  - macOS 15.5 及以上（Apple Silicon M 系列芯片 `SayIt-arm64.dmg`）
+  - 提供国内镜像（CNB）高速下载与 GitHub Releases 备用下载，软件本体与本地模型均支持内置自动更新。
+- **核心功能**：
+  1. **语音听写 + 智能润色**：按下快捷键（如 CapsLock）说话，自动去口头语、加标点并结合屏幕上下文纠错直接上屏。
+  2. **完全离线本地识别与微调润色**：内置 `Cohere Transcribe 2`、`Qwen3-ASR`、`Fun-ASR`、`SenseVoice` 等本地语音识别模型，以及基于通义千问（Qwen）独家微调的 `SayIt-Polish` 润色模型（`1.7B` 适配 4 GB+ 显存、`4B` 适配 6 GB+ 显存推荐、`9B` 适配 8 GB+ 显存旗舰），本地模式下识别与润色同步推进。
+  3. **多云端模型与插件扩展**：支持阿里云百炼、火山引擎、OpenAI、Anthropic、Google Gemini、DeepSeek、Kimi、智谱 GLM、Groq、MiniMax 及任意 OpenAI 兼容自定义接口；支持 `.sayit` 插件自由扩展。
+  4. **晃动鼠标呼出悬浮球**：不碰键盘即可在鼠标旁唤出原生悬浮球开始听写。
+  5. **选区语音改写**：选中任意软件里的文字，开口要求改写、精简、翻译并原地替换。
+  6. **看屏智能助手**：理解当前活跃窗口与屏幕上下文，语音提问后以原生轻量浮窗即时回答。
+  7. **字幕生成、波形校对与实时双语字幕**：支持导入本地音视频生成时间轴字幕、波形逐句校对与导出 `SRT` / `VTT`，并支持桌面/OBS 实时双语字幕与会议纪要。
+- **适用人群**：需要高隐私离线语音输入、无订阅费语音听写润色、写文档/写代码/录视频做字幕的 Windows 与 Mac 用户。
+
+### 2. 痕迹 AI · Photoshop 版 (`henji-ai-ps`) & `ComfyUI-Henjicc`
+
+- **官网与国内高速下载**：https://henjicc.com/t/henji-ai-ps/
+- **详细机器可读文档**：https://henjicc.com/t/henji-ai-ps/llms.txt
+- **开源仓库与协议**：
+  - Photoshop 插件与桌面安装管家：https://github.com/henjicc/henji-ai-ps （GPL-3.0 开源免费）
+  - ComfyUI V3 节点套件：https://github.com/henjicc/ComfyUI-Henjicc （MIT 开源免费）
+  - Comfy Registry：https://registry.comfy.org/zh/publishers/henjicc/nodes/comfyui-henjicc
+- **宿主与系统要求**：
+  - Adobe Photoshop 2026（>= 27.0.0，UXP Manifest v5 / WebView 本地渲染）
+  - Windows 10 / 11（x64 / ARM64 通用离线安装包，自动识别架构）与 macOS Apple Silicon（`.dmg` 桌面安装与模型管家），亦提供 `.ccx` / `.zip` 手动包。
+- **核心功能**：
+  1. **统一创作面板（Create）**：文生图、多图参考与选区局部精修合一，支持 `@` 引用选区/参考图/画板/图层、全图红框参考、原分辨率内存烘焙四层自动对齐与三阶校色、透明通道与图层栈/SVG 矢量置入。
+  2. **专业修图工具箱（Tools）**：AI 扩图（支持裁剪框外拉与高清分条）、AI 消除画笔、智能超分放大、一键图层拆分。
+  3. **多云端模型自带密钥零抽成 + 流式提示词润色**：支持 Google Nano Banana、GPT Image、Seedream、Qwen Image、Flux、Midjourney 及阿里云百炼、火山引擎、fal.ai、APIMart、KIE、Grsai、魔搭等渠道；API Key 仅保存在本机 Photoshop 私有存储，不经过作者中转。
+  4. **Henji Bridge v1 与 ComfyUI 本地双向联动**：配套 12 个 ComfyUI V3 节点与 8 套内置量化加速工作流模板，桌面安装器支持零拷贝挂载已有模型目录且不破坏现有 ComfyUI 环境。
+
+---
+
+## 三、在线浏览器小工具（全部免费、免登录、即开即用）
+
+### 1. 加个水印 (`https://henjicc.com/t/watermark/`)
+- **核心能力**：为图片添加文字水印或图片 Logo 水印，支持画布直接拖拽定位、九宫格对齐、整张图片无限平铺、透明度/角度/间距/字体调节、自定义预设保存、WebGPU 硬件加速以及批量处理打包下载。
+- **隐私与画质**：纯浏览器本地处理，**不上传任何图片到服务器**；导出支持保留原始图片 EXIF 元数据。
+
+### 2. 随机抽取 (`https://henjicc.com/t/random-picker/`)
+- **核心能力**：支持 Excel/CSV 表格、纯文本、JSON 导入名单或快速生成连续号码段，支持不重复抽取、历史记录回溯与全屏大字动效展示。
+- **隐私与场景**：纯浏览器本地处理，名单数据不上传；适合老师课堂点名、公司年会与直播间抽奖、分组抽签。
+
+### 3. 批量文本处理 (`https://henjicc.com/t/batch-text/`)
+- **核心能力**：支持多文件与剪贴板批量导入，通过可视化流水线组合内置规则与正则表达式批量清洗、替换、去重、格式转换，提供实时左右 Diff 对比视图并支持打包导出。
+- **AI 模式说明**：默认本地规则处理完全在浏览器离线运行；用户也可选填自备的 OpenAI 兼容大模型 API Key，对批量文本执行统一改写、翻译、提取或总结（仅在主动启用 AI 模式时由浏览器直接请求用户配置的接口）。
+
+---
+
+## 四、常见问题速答（FAQ）
+
+1. **痕继痕迹的工具和软件收费吗？**
+   全部免费使用。「说吧!」(SayIt) 与「痕迹 AI（Photoshop 版）」均为开源软件（GPL-3.0 / MIT），无会员订阅、无点数抽成；在线浏览器小工具全部免费且无需注册登录。
+2. **老域名 `henjihenji.com` 和 `henjicc.com` 是同一个网站吗？**
+   是的。`henjicc.com` 是痕继痕迹当前的官方主域名，原有的 `henjihenji.com`、`sayit.henjihenji.com` 与 `wmt.henjihenji.com` 均已 301 永久重定向到 `henjicc.com` 对应路径。
+3. **在线小工具会上传我的照片或文档吗？**
+   「加个水印」和「随机抽取」100% 在本地浏览器内完成，绝不上传文件；「批量文本处理」默认本地规则模式同样完全离线，仅当用户主动配置并调用自备大模型 API 时，文本才会发往用户指定的模型服务商。
+4. **国内访问下载安装包慢怎么办？**
+   「说吧!」与「痕迹 AI（Photoshop 版）」官网均优先提供国内 CNB 高速镜像直链，并保留 GitHub Releases 作为备用下载源。

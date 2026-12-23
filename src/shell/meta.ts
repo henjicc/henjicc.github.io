@@ -1,4 +1,5 @@
 import { site } from "~/content/site";
+import { sceneUrl } from "~/pages/scene";
 
 export const SITE_ORIGIN = "https://henjicc.com";
 
@@ -7,9 +8,10 @@ export function personSchema() {
     "@type": "Person",
     "@id": `${SITE_ORIGIN}/#person`,
     name: site.name,
+    alternateName: ["henjicc", "henji"],
     url: `${SITE_ORIGIN}/`,
     description: site.tagline,
-    sameAs: site.social.map((item) => item.href),
+    sameAs: [...site.social.map((item) => item.href), "https://github.com/henjicc"],
   };
 }
 
@@ -45,7 +47,8 @@ export function pageMeta({
     { property: "og:site_name", content: site.name },
     { property: "og:title", content: fullTitle },
     { property: "og:description", content: desc },
-    { name: "twitter:card", content: "summary" },
+    { property: "og:image", content: `${SITE_ORIGIN}${sceneUrl}` },
+    { name: "twitter:card", content: "summary_large_image" },
     ...(jsonLd ? [{ "script:ld+json": jsonLd }] : []),
   ];
 }

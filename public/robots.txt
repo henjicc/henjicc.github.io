@@ -1,4 +1,29 @@
 User-agent: *
 Allow: /
 
+# 明确欢迎主流搜索引擎与 AI 搜索引用爬虫抓取公开页面
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: Claude-SearchBot
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+User-agent: Bingbot
+Allow: /
+
+User-agent: Baiduspider
+Allow: /
+
+User-agent: Bytespider
+Allow: /
+
 Sitemap: https://henjicc.com/sitemap.xml

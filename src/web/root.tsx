@@ -8,6 +8,7 @@ import type { Route } from "./+types/root";
 export const links: Route.LinksFunction = () => [
   { rel: "icon", type: "image/svg+xml", href: favicon },
   { rel: "alternate", type: "text/plain", href: "/llms.txt", title: "LLMs.txt" },
+  { rel: "alternate", type: "text/plain", href: "/llms-full.txt", title: "LLMs Full" },
 ];
 
 export function Layout({ children }: { children: ReactNode }) {

@@ -2,7 +2,6 @@ import { henjiAiPs, sayIt, showVideos, site } from "~/content/site";
 import { videoFile } from "~/content/video-data";
 import { HomePage } from "~/pages/HomePage";
 import { sceneWebpUrl } from "~/pages/scene";
-import { wordmarkUrl } from "~/ui/wordmark";
 import type { ShellHandle } from "~/shell/handle";
 import { pageMeta, personSchema, SITE_ORIGIN } from "~/shell/meta";
 import { liveTools, toolPath } from "~/tools/lookup";
@@ -61,7 +60,6 @@ export const meta = () =>
   });
 export const links: Route.LinksFunction = () => [
   { rel: "preload", as: "image", href: sceneWebpUrl, type: "image/webp", fetchPriority: "high" },
-  { rel: "preload", as: "image", href: wordmarkUrl, type: "image/svg+xml", fetchPriority: "high" },
 ];
 export const handle: ShellHandle = { header: "scene" };
 

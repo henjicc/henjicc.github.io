@@ -10,7 +10,7 @@ import { expect, test } from "./fixtures";
 test.describe(() => {
   test.use({ allowDocument404: true });
   test("不存在的工具地址显示一次 404 页，不重复渲染", async ({ page, isMobile }) => {
-    const response = await page.goto("/tools/nope/");
+    const response = await page.goto("/t/nope/");
     expect(response?.status()).toBe(404);
     await expect(page.getByRole("heading", { name: "这里起雾了" })).toBeVisible();
     await page.waitForLoadState("networkidle");
@@ -21,20 +21,20 @@ test.describe(() => {
   });
 });
 
-// 旧版的数据结构见 src/tools/random-picker/logic/legacy.ts；名字是编的
+// 旧版的数据结构见 src/t/random-picker/logic/legacy.ts；名字是编的
 const LEGACY = { names: ["甲同学", "乙同学", "丙同学"], settings: { backgroundColor: "#ffffff", textColor: "#000000", fontSizeRatio: 1 } };
 
 test("随机抽取第一次打开时接过旧版存的名单", async ({ page }) => {
   await page.goto("/");
   await page.evaluate((data) => localStorage.setItem("namePickerData", JSON.stringify(data)), LEGACY);
-  await page.goto("/tools/random-picker/");
+  await page.goto("/t/random-picker/");
   await expect(page.locator("#picker-names")).toHaveValue("甲同学\n乙同学\n丙同学");
   // 旧键留着不动
   expect(await page.evaluate(() => localStorage.getItem("namePickerData"))).toBe(JSON.stringify(LEGACY));
 });
 
 test("随机抽取的“清空记录”：桌面在操作栏，手机在抽屉里，底栏只留主按钮", async ({ page, isMobile }) => {
-  await page.goto("/tools/random-picker/");
+  await page.goto("/t/random-picker/");
   await page.getByRole("button", { name: "开始抽取" }).click();
   await page.getByRole("button", { name: "停下" }).click();
   await expect(page.getByLabel("已抽到").getByText(/\S/)).toHaveCount(1);
@@ -119,7 +119,7 @@ base.describe("旧 Service Worker", () => {
     );
     const page = await context.newPage();
     mode = "old";
-    await page.goto(`${origin}/tools/random-picker/`);
+    await page.goto(`${origin}/t/random-picker/`);
     await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
     await page.reload();
     await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);

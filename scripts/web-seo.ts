@@ -3,8 +3,10 @@
 import { readdirSync, writeFileSync } from "node:fs";
 import { join, posix } from "node:path";
 
-const ORIGIN = "https://www.henjihenji.com";
+const ORIGIN = "https://henjicc.com";
 const OUT = "build/client";
+// 独立仓库构建、通过 Caddy 挂载到同域 /t/ 下的产品官网（一并纳入主站 sitemap 供搜索引擎抓取）
+const MOUNTED_PRODUCT_ROUTES = ["/t/sayit/", "/t/henji-ai-ps/"];
 
 function collectRoutes(dir: string, prefix = ""): string[] {
   const routes: string[] = [];
@@ -19,7 +21,7 @@ function collectRoutes(dir: string, prefix = ""): string[] {
   return routes;
 }
 
-const routes = collectRoutes(OUT).sort((a, b) => {
+const routes = Array.from(new Set([...collectRoutes(OUT), ...MOUNTED_PRODUCT_ROUTES])).sort((a, b) => {
   if (a === "/") return -1;
   if (b === "/") return 1;
   return a.localeCompare(b, "en");
@@ -27,6 +29,7 @@ const routes = collectRoutes(OUT).sort((a, b) => {
 
 const priorityFor = (route: string) => {
   if (route === "/") return "1.0";
+  if (MOUNTED_PRODUCT_ROUTES.includes(route)) return "0.9";
   if (route === "/tools/" || route === "/about/") return "0.8";
   return "0.7";
 };

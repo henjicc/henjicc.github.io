@@ -1,6 +1,6 @@
 import { site } from "~/content/site";
 
-export const SITE_ORIGIN = "https://www.henjihenji.com";
+export const SITE_ORIGIN = "https://henjicc.com";
 
 export function personSchema() {
   return {

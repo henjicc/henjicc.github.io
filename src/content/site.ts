@@ -24,7 +24,7 @@ export const sayIt = {
   platforms: "Windows / macOS",
   tagline: "全能 AI 语音工具，离线听写润色、选区改写与实时双语字幕",
   summary: "离线听写润色、选区改写与实时双语字幕，开源免费的 AI 语音桌面工具。",
-  href: "https://sayit.henjihenji.com/",
+  href: "https://henjicc.com/t/sayit/",
   github: "https://github.com/henjicc/say-it",
   keywords: ["sb", "sayit", "say-it", "语音", "听写", "字幕"],
 } as const;
@@ -33,7 +33,7 @@ export const henjiAiPs = {
   id: "henji-ai-ps",
   name: "痕迹 AI（PS 版）",
   summary: "Photoshop AI 生图与修图插件，支持多云端模型、本地 ComfyUI 与自动对齐校色。",
-  href: "https://henjihenji.com/t/henji-ai-ps/",
+  href: "https://henjicc.com/t/henji-ai-ps/",
   github: "https://github.com/henjicc/henji-ai-ps",
   keywords: ["ps", "photoshop", "ai", "henji", "hj", "痕迹", "生图", "修图", "扩图", "comfyui"],
 } as const;
@@ -48,5 +48,5 @@ export const site = {
     { id: "xiaohongshu", label: "小红书", href: "https://www.xiaohongshu.com/user/profile/5fb11f8c000000000101ee79" },
     { id: "youtube", label: "YouTube", href: "https://www.youtube.com/@henji" },
   ],
-  icp: { label: "苏ICP备2026104281号-1", href: "https://beian.miit.gov.cn/" },
+  icp: { label: "苏ICP备2026104281号-2", href: "https://beian.miit.gov.cn/" },
 } satisfies SiteContent;

@@ -53,7 +53,7 @@ function syntheticXlsxBuffer(): Buffer {
 
 test("支持多工作表 Excel 导入解析、导入旁生成号码浮层、单行大字与礼花动效切换", async ({ page, isMobile }) => {
   test.skip(isMobile, "按桌面完整工作台核对");
-  await page.goto("/tools/random-picker/");
+  await page.goto("/t/random-picker/");
   await expect(page.getByRole("button", { name: "开始抽取" })).toBeVisible();
   await expect(page.getByRole("button", { name: "全屏" })).toBeVisible();
   await expect(page.getByText("处理都在你的浏览器里，文件不会上传")).toHaveCount(0);

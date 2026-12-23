@@ -1,7 +1,7 @@
 import { henjiAiPs, sayIt } from "~/content/site";
 import { ToolsPage } from "~/pages/ToolsPage";
 import { pageMeta, SITE_ORIGIN } from "~/shell/meta";
-import { liveTools } from "~/tools/lookup";
+import { liveTools, toolPath } from "~/tools/lookup";
 
 export const meta = () =>
   pageMeta({
@@ -37,7 +37,7 @@ export const meta = () =>
             position: index + 3,
             name: tool.name,
             description: tool.summary,
-            url: `${SITE_ORIGIN}/tools/${tool.id}/`,
+            url: `${SITE_ORIGIN}${toolPath(tool.id)}`,
           })),
         ],
       },

@@ -2,13 +2,13 @@ import { NotFoundPage } from "~/pages/NotFoundPage";
 import { ToolPage } from "~/pages/ToolPage";
 import { toolIdFromParams, type ShellHandle } from "~/shell/handle";
 import { pageMeta, SITE_ORIGIN } from "~/shell/meta";
-import { getLiveTool } from "~/tools/lookup";
+import { getLiveTool, toolPath } from "~/tools/lookup";
 import type { Route } from "./+types/tool";
 
 export const meta = ({ params }: Route.MetaArgs) => {
   const tool = getLiveTool(toolIdFromParams(params));
   if (!tool) return pageMeta({ title: "找不到这个页面", noindex: true });
-  const path = `/tools/${tool.id}/`;
+  const path = toolPath(tool.id);
   return pageMeta({
     title: tool.name,
     description: tool.summary,

@@ -19,7 +19,7 @@ async function openSheet(page: Page) {
 test.describe("随机抽取的空格键", () => {
   test.beforeEach(async ({ page }) => {
     test.skip(mobile(page), "空格快捷键是桌面键盘的事");
-    await page.goto("/tools/random-picker/");
+    await page.goto("/t/random-picker/");
     await expect(page.getByRole("button", { name: "开始抽取" })).toBeEnabled();
   });
 
@@ -86,7 +86,7 @@ test.describe("随机抽取的空格键", () => {
 });
 
 test("滑块数值按 Esc 放弃输入", async ({ page }) => {
-  await page.goto("/tools/watermark/");
+  await page.goto("/t/watermark/");
   if (mobile(page)) await openSheet(page);
   await page.getByRole("tab", { name: "样式" }).click();
   const field = page.getByRole("textbox", { name: "旋转数值" });
@@ -102,7 +102,7 @@ test("滑块数值按 Esc 放弃输入", async ({ page }) => {
 });
 
 test("弹窗关闭后焦点回到打开它的按钮；抽屉里弹窗的 Esc 不连抽屉一起收起", async ({ page }) => {
-  await page.goto("/tools/batch-text/");
+  await page.goto("/t/batch-text/");
   await expect(page.getByRole("button", { name: "打开文件" })).toBeVisible();
   if (mobile(page)) await openSheet(page);
   await page.getByRole("tab", { name: "AI 处理" }).click();
@@ -126,7 +126,7 @@ test.describe("手机工具页", () => {
   });
 
   test("焦点在抽屉里时收起，焦点交给把手", async ({ page }) => {
-    await page.goto("/tools/random-picker/");
+    await page.goto("/t/random-picker/");
     await expect(page.getByRole("button", { name: "开始抽取" })).toBeEnabled();
     await openSheet(page);
     await page.getByRole("switch", { name: "抽过的人不再抽到" }).focus();
@@ -136,7 +136,7 @@ test.describe("手机工具页", () => {
   });
 
   test("抽屉展开时舞台内容缩到抽屉上方", async ({ page }) => {
-    await page.goto("/tools/random-picker/");
+    await page.goto("/t/random-picker/");
     await expect(page.getByRole("button", { name: "开始抽取" })).toBeEnabled();
     const name = page.getByText("准备好了");
     const before = await box(name);
@@ -207,7 +207,7 @@ test("命令面板：快捷键 Ctrl+K 打开，1440×900 下不用滚动就能�
 
 test("工具页点“切换工具”原地展开仅搜工具的下拉面板并直接切换", async ({ page }) => {
   test.skip(mobile(page), "顶栏切换工具只在桌面显示");
-  await page.goto("/tools/watermark/");
+  await page.goto("/t/watermark/");
   const trigger = page.getByRole("button", { name: "切换工具" });
   await trigger.click();
   const popover = page.getByRole("dialog", { name: "切换工具" });
@@ -225,16 +225,16 @@ test("工具页点“切换工具”原地展开仅搜工具的下拉面板并�
   await popover.getByRole("textbox", { name: "搜索工具" }).fill("抽取");
   await expect(popover.getByRole("option")).toHaveCount(1);
   await popover.getByRole("option", { name: "随机抽取" }).click();
-  await expect(page).toHaveURL(/\/tools\/random-picker\/$/);
+  await expect(page).toHaveURL(/\/t\/random-picker\/$/);
   await expect(popover).toBeHidden();
 });
 
 test("工具页脚按需写明文件去哪", async ({ page }) => {
-  await page.goto("/tools/watermark/");
+  await page.goto("/t/watermark/");
   await expect(page.getByText("处理都在你的浏览器里，文件不会上传")).toHaveCount(1);
-  await page.goto("/tools/random-picker/");
+  await page.goto("/t/random-picker/");
   await expect(page.getByText("处理都在你的浏览器里，文件不会上传")).toHaveCount(0);
-  await page.goto("/tools/batch-text/");
+  await page.goto("/t/batch-text/");
   await expect(page.getByText("文件内容会发送到你配置的接口")).toHaveCount(1);
   await expect(page.getByText("处理都在你的浏览器里，文件不会上传")).toHaveCount(0);
 });
@@ -266,7 +266,7 @@ test("theme-color 固定与夜雾深色底一致", async ({ page }) => {
 
 test("手机上软键盘弹出时，贴底的对话框跟着可见区域上移，正在填的输入框不被挡住", async ({ page }) => {
   test.skip(!mobile(page), "贴底的对话框只在手机上");
-  await page.goto("/tools/batch-text/");
+  await page.goto("/t/batch-text/");
   // 安卓 Chrome 只有声明了 resizes-content，弹出键盘时才缩小布局视口；这里用缩小视口来模拟键盘
   await expect(page.locator('meta[name="viewport"]')).toHaveAttribute("content", /interactive-widget=resizes-content/);
   await expect(page.getByRole("button", { name: "打开文件" })).toBeVisible();

@@ -9,7 +9,7 @@ export default [
   index("routes/home.tsx"),
   ...(showVideos ? [route("works", "routes/works.tsx")] : []),
   route("tools", "routes/tools.tsx"),
-  route("tools/*", "routes/tool.tsx"),
+  route("t/*", "routes/tool.tsx"),
   route("about", "routes/about.tsx"),
   route("*", "routes/not-found.tsx"),
 ] satisfies RouteConfig;

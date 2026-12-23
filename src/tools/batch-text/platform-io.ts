@@ -10,7 +10,7 @@ export function secureContext(): boolean {
 }
 
 export function reportSave(result: SaveFileResult, success: string) {
-  if (result === "unsupported") toast.error("这里存不了文件，请在 henjihenji.com 上使用");
+  if (result === "unsupported") toast.error("这里存不了文件，请在 henjicc.com 上使用");
   else toast.success(success);
 }
 

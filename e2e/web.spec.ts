@@ -71,7 +71,7 @@ test.describe("不显示视频时", () => {
     await expect(page.getByText(/朋友关注/)).toHaveCount(0);
     const socialLinks = page.getByRole("navigation", { name: "社交平台" }).getByRole("link");
     await expect(socialLinks).toHaveText(["哔哩哔哩", "抖音", "小红书", "YouTube"]);
-    await expect(page.locator('a[href="https://sayit.henjihenji.com/"]').first()).toBeVisible();
+    await expect(page.locator('a[href="https://henjicc.com/t/sayit/"]').first()).toBeVisible();
     await expect(page.getByRole("button", { name: "向下查看小工具" })).toBeVisible();
     await expect(page.getByRole("heading", { level: 2, name: "趁手的小工具" })).toBeVisible();
     await expect(page.locator("#tools a[data-glass-card]").first()).toContainText("说吧!");
@@ -116,7 +116,7 @@ test("全站固定纯暗色黑白灰，不显示明暗切换按钮", async ({ pa
 test("从工具箱打开随机抽取，抽一次", async ({ page }) => {
   await page.goto("/tools/");
   await page.getByRole("link", { name: /随机抽取/ }).click();
-  await expect(page).toHaveURL(/\/tools\/random-picker\/$/);
+  await expect(page).toHaveURL(/\/t\/random-picker\/$/);
   const start = page.getByRole("button", { name: "开始抽取" });
   await expect(start).toBeEnabled();
   await start.click();
@@ -134,8 +134,8 @@ test("从工具箱打开随机抽取，抽一次", async ({ page }) => {
 test.describe(() => {
   test.use({ allowDocument404: true });
   // Pages 对 /tools/ 下更深的地址也返回 tools/404.html（由工具路由预渲染），浏览器里要匹配到同一条路由，
-  // 否则水合失败、整页渲染两遍。/tools/nope/ 见 cutover.web.spec.ts
-  for (const path of ["/tools/x/y/", "/tools/random-picker/old.html"]) {
+  // 否则水合失败、整页渲染两遍。/t/nope/ 见 cutover.web.spec.ts
+  for (const path of ["/t/x/y/", "/t/random-picker/old.html"]) {
     test(`${path} 显示 404 页，只渲染一遍`, async ({ page }) => {
       const response = await page.goto(path);
       expect(response?.status()).toBe(404);

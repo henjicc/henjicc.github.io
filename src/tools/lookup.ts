@@ -8,5 +8,5 @@ export function getLiveTool(id: string | undefined): ToolEntry | undefined {
 }
 
 export function toolPath(id: string): string {
-  return `/tools/${id}/`;
+  return `/t/${id}/`;
 }

@@ -62,10 +62,10 @@ async function openConfigDialog(page: Page) {
 async function setUp(page: Page, { concurrency = 1, from = "" } = {}) {
   if (from) {
     await page.goto(from);
-    await page.locator("a[href='/tools/batch-text/']").first().click();
+    await page.locator("a[href='/t/batch-text/']").first().click();
     await expect(page).toHaveURL(/\/tools\/batch-text\/$/);
   } else {
-    await page.goto("/tools/batch-text/");
+    await page.goto("/t/batch-text/");
   }
   const dialog = await openConfigDialog(page);
   await dialog.getByLabel("接口地址", { exact: true }).fill(BASE);
@@ -136,7 +136,7 @@ test("选中结果后导出 ZIP", async ({ page }) => {
 });
 
 test("密钥收进管理接口弹窗：只有打开“在此设备记住”才写进存储，清除后就没了", async ({ page }) => {
-  await page.goto("/tools/batch-text/");
+  await page.goto("/t/batch-text/");
   let dialog = await openConfigDialog(page);
   await dialog.getByLabel("接口密钥", { exact: true }).fill(KEY);
   expect(await storedValues(page)).not.toContain(KEY);
@@ -157,7 +157,7 @@ test("密钥收进管理接口弹窗：只有打开“在此设备记住”才�
 });
 
 test("导出的配置文件默认不含密钥", async ({ page }) => {
-  await page.goto("/tools/batch-text/");
+  await page.goto("/t/batch-text/");
   const dialog = await openConfigDialog(page);
   await dialog.getByLabel("接口密钥", { exact: true }).fill(KEY);
   const [download] = await Promise.all([page.waitForEvent("download"), dialog.getByRole("button", { name: "导出" }).click()]);
@@ -172,7 +172,7 @@ function statusTags(page: Page, label: string) {
 }
 
 test("默认打开纯本地规则模式：支持正则替换、内置预设、实时 Diff、导出 ZIP 与一键送入 AI", async ({ page }) => {
-  await page.goto("/tools/batch-text/");
+  await page.goto("/t/batch-text/");
   await expect(page.getByRole("button", { name: "打开文件" })).toBeVisible();
   await expect(page.getByRole("button", { name: "粘贴文本" })).toBeVisible();
 
@@ -242,7 +242,7 @@ test("AI 模式下支持通过 /v1/models 拉取模型、直接手写提示词�
     });
   });
 
-  await page.goto("/tools/batch-text/");
+  await page.goto("/t/batch-text/");
   const dialog = await openConfigDialog(page);
   await dialog.getByLabel("接口地址", { exact: true }).fill(BASE);
   await dialog.getByLabel("接口密钥", { exact: true }).fill(KEY);
@@ -357,7 +357,7 @@ test("运行中撤销清空：先停下，清空前的文件回来，新加的�
 });
 
 test("超过 2 MB 的文件不添加，并说明原因", async ({ page }) => {
-  await page.goto("/tools/batch-text/");
+  await page.goto("/t/batch-text/");
   await openSettings(page);
   await page
     .locator("input[type='file'][accept*='.md']")
@@ -382,14 +382,14 @@ test("密钥里有不能用的字符时开始前就说明，不发请求", async
 });
 
 test("另一个标签页清除了保存的密钥，这边跟着关掉记住，不会再写回去", async ({ page, context }) => {
-  await page.goto("/tools/batch-text/");
+  await page.goto("/t/batch-text/");
   const dialog = await openConfigDialog(page);
   await dialog.getByLabel("接口密钥", { exact: true }).fill(KEY);
   await dialog.getByRole("switch", { name: "在此设备记住" }).click();
   await expect.poll(() => storedValues(page)).toContain(KEY);
 
   const other = await context.newPage();
-  await other.goto("/tools/batch-text/");
+  await other.goto("/t/batch-text/");
   const otherDialog = await openConfigDialog(other);
   await expect(otherDialog.getByLabel("接口密钥", { exact: true })).toHaveValue(KEY);
   await otherDialog.getByRole("button", { name: "清除已保存的密钥" }).click();
@@ -407,12 +407,12 @@ test("另一个标签页清除了保存的密钥，这边跟着关掉记住，�
 test("这边只在内存里存密钥时，另一个标签页打开记住不会换掉这边的密钥和开关", async ({ page, context }) => {
   const mine = "sk-fictional-e2e-mine";
   const theirs = "sk-fictional-e2e-theirs";
-  await page.goto("/tools/batch-text/");
+  await page.goto("/t/batch-text/");
   const dialog = await openConfigDialog(page);
   await dialog.getByLabel("接口密钥", { exact: true }).fill(mine);
 
   const other = await context.newPage();
-  await other.goto("/tools/batch-text/");
+  await other.goto("/t/batch-text/");
   const otherDialog = await openConfigDialog(other);
   await otherDialog.getByLabel("接口密钥", { exact: true }).fill(theirs);
   await otherDialog.getByRole("switch", { name: "在此设备记住" }).click();

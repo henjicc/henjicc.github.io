@@ -29,7 +29,7 @@ async function openSettings(page: Page, isMobile: boolean) {
 }
 
 test("加文字和图片水印，单张导出 PNG，多张打包成 ZIP", async ({ page, isMobile }) => {
-  await page.goto("/tools/watermark/");
+  await page.goto("/t/watermark/");
   await expect(page.getByRole("button", { name: "打开图片" })).toBeEnabled();
   await expect(page.getByRole("button", { name: "粘贴图片" })).toBeEnabled();
   await expect(page.getByRole("img", { name: "预览：示例图" })).toHaveCount(0);
@@ -75,7 +75,7 @@ test("加文字和图片水印，单张导出 PNG，多张打包成 ZIP", async 
 });
 
 test("JPEG 导出带上原图的拍摄信息，像素按方向摆正", async ({ page }) => {
-  await page.goto("/tools/watermark/");
+  await page.goto("/t/watermark/");
   // 画一张 200 × 100 的 JPEG（左半黑、右半白），再手工插入一段最小的 EXIF（方向 6：显示时顺时针转 90°）
   const jpeg = await page.evaluate(async () => {
     const c = document.createElement("canvas");
@@ -121,7 +121,7 @@ test("JPEG 导出带上原图的拍摄信息，像素按方向摆正", async ({ 
 });
 
 test("选了图片水印却没选图时，导出前说清楚", async ({ page, isMobile }) => {
-  await page.goto("/tools/watermark/");
+  await page.goto("/t/watermark/");
   await page.locator("input[type=file][multiple]").setInputFiles(await syntheticPng(page, "绿色.png", 320, 200, 120));
   await expect(page.getByRole("img", { name: "预览：绿色.png" })).toBeVisible();
   await openSettings(page, isMobile);
@@ -134,7 +134,7 @@ test("选了图片水印却没选图时，导出前说清楚", async ({ page, is
 });
 
 test("本机存储满了时，预设不显示成已保存", async ({ page, isMobile }) => {
-  await page.goto("/tools/watermark/");
+  await page.goto("/t/watermark/");
   await expect(page.getByRole("button", { name: "打开图片" })).toBeEnabled();
   // 模拟存储已满：写预设库时浏览器抛出 QuotaExceededError
   await page.evaluate(() => {
@@ -156,7 +156,7 @@ test("本机存储满了时，预设不显示成已保存", async ({ page, isMob
 
 test("画布直拖无顶部偏移浮窗，滚轮缩放与 Shift+滚轮旋转生效", async ({ page, isMobile }) => {
   test.skip(isMobile, "滚轮与 Shift+滚轮为桌面鼠标交互");
-  await page.goto("/tools/watermark/");
+  await page.goto("/t/watermark/");
   await page.locator("input[type=file][multiple]").setInputFiles(await syntheticPng(page, "直拖.png", 800, 500, 200));
   const canvas = page.getByRole("img", { name: "预览：直拖.png" });
   await expect(canvas).toBeVisible();

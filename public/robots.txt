@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://www.henjihenji.com/sitemap.xml
+Sitemap: https://henjicc.com/sitemap.xml

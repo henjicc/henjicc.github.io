@@ -5,7 +5,7 @@ import { copyFileSync, existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 const out = "build/client";
-for (const dir of ["404", "tools/404"]) {
+for (const dir of ["404", "t/404"]) {
   const page = join(out, dir, "index.html");
   if (!existsSync(page)) {
     console.error(`没有找到 ${page}，先运行 react-router build`);

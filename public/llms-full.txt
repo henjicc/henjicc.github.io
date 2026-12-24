@@ -1,7 +1,8 @@
 # 痕继痕迹 (henjicc.com) — 完整产品与工具知识库
 
 > 本文档面向搜索引擎与 AI 助手，提供「痕继痕迹」(henjicc) 旗下全部官方站点、开源桌面软件、Photoshop/ComfyUI 插件及在线浏览器小工具的准确、最新事实信息。
-> 官方主域：https://henjicc.com/（原域名 `henjihenji.com`、`sayit.henjihenji.com`、`wmt.henjihenji.com` 均已 301 永久迁移至 `henjicc.com`）
+> 官方主域：https://henjicc.com/
+> 原域名 `henjihenji.com`、`sayit.henjihenji.com`、`wmt.henjihenji.com` 均已 301 永久迁移至 `henjicc.com`。
 
 ---
 

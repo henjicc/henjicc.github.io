@@ -2,15 +2,15 @@ import { ArrowRight, ArrowUpRight, ChevronDown } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import type { VideosFile } from "~/content/schema";
-import { sayIt, showVideos, site } from "~/content/site";
+import { featuredProducts, showVideos, site } from "~/content/site";
 import { formatDate } from "~/content/videos";
 import { ExternalLink } from "~/shell/links";
 import { prefersReducedMotion } from "~/shell/media";
 import { cn } from "~/ui/lib/utils";
 import { MistPanel } from "~/ui/mist-panel";
-import { SayItIcon } from "~/ui/sayit-icon";
 import { SocialIcon } from "~/ui/social-icon";
 import { Wordmark } from "~/ui/wordmark";
+import { HeroProducts } from "./HeroProducts";
 import { sceneUrl, sceneWebpUrl } from "./scene";
 import { ToolGrid } from "./ToolGrid";
 import { VideoItem } from "./VideoItem";
@@ -84,8 +84,8 @@ export function HomePage({ data }: { data: VideosFile }) {
 
   return (
     <>
-      {/* 第一幕：100% 全屏封面，16:9 靠左舒展排版 + 演示创黑 FLY 矢量字标 + 「说吧!」毛玻璃主推条 */}
-      <section className="relative isolate flex min-h-svh flex-col justify-end overflow-hidden pt-24 pb-28 text-on-scene md:pb-[clamp(132px,16.5vh,228px)]">
+      {/* 第一幕：100% 全屏封面，16:9 双栏底边平齐排版：左侧字标与社交入口，右侧自研产品极简大块展区 */}
+      <section className="relative isolate flex min-h-svh flex-col justify-end overflow-hidden pt-24 pb-24 text-on-scene md:pb-[clamp(132px,16.5vh,228px)]">
         <HeroBackdrop />
         {/* 纯黑中性渐变遮罩，无绿偏，底部无缝溶入 #090909 */}
         <div
@@ -95,27 +95,29 @@ export function HomePage({ data }: { data: VideosFile }) {
 
         <div
           className={cn(
-            "wrap relative z-1 grid items-end gap-8 md:gap-12",
-            feature && "min-[68.75rem]:grid-cols-[minmax(0,1.12fr)_minmax(0,1fr)] min-[68.75rem]:gap-16",
+            "wrap relative z-1 grid items-end gap-8 md:gap-10",
+            feature
+              ? "min-[68.75rem]:grid-cols-[minmax(0,1.12fr)_minmax(0,1fr)] min-[68.75rem]:gap-16"
+              : "min-[75rem]:grid-cols-[minmax(0,1fr)_minmax(34.5rem,clamp(34.5rem,42.5vw,74rem))] min-[75rem]:gap-9 xl:gap-14",
           )}
         >
-          <div className="max-w-[min(92rem,78vw)]">
+          <div className="min-w-0">
             <h1 className="m-0 animate-mist-in text-on-scene">
               <span className="sr-only">{site.name}</span>
               <Wordmark className="h-[clamp(50px,5.1vw,168px)] w-auto [filter:drop-shadow(0_8px_32px_rgba(0,0,0,0.52))]" />
             </h1>
-            <p className="mt-[clamp(16px,1.35vw,34px)] mb-0 max-w-[34em] animate-mist-in text-[clamp(19px,1.55vw,42px)] leading-[1.5] font-bold tracking-[0.015em] text-on-scene/95 [animation-delay:70ms]">
+            <p className="mt-[clamp(16px,1.35vw,34px)] mb-0 max-w-[34em] animate-mist-in text-[clamp(19px,1.5vw,42px)] leading-[1.5] font-bold tracking-[0.015em] text-on-scene/95 [animation-delay:70ms]">
               {site.tagline}
             </p>
             <nav
               aria-label="社交平台"
-              className="mt-[clamp(22px,1.9vw,46px)] flex flex-wrap items-center gap-[clamp(10px,0.85vw,20px)]"
+              className="mt-[clamp(22px,1.9vw,46px)] flex flex-wrap items-center gap-[clamp(8px,0.7vw,18px)]"
             >
               {site.social.map((link) => (
                 <ExternalLink
                   key={link.id}
                   link={link}
-                  className="focus-ring press group inline-flex h-[clamp(44px,2.85vw,70px)] animate-mist-in items-center gap-[0.55em] rounded-lg border border-[rgba(255,255,255,0.16)] bg-[rgba(14,16,16,0.40)] px-[clamp(16px,1.3vw,32px)] text-[clamp(15px,1.04vw,26px)] font-bold tracking-[0.01em] text-on-scene/88 shadow-inner-light [backdrop-filter:blur(20px)_saturate(1.35)] [animation-delay:140ms] transition-[background-color,border-color,color,scale,translate] duration-(--dur-base) ease-out hover:-translate-y-0.5 hover:border-[rgba(255,255,255,0.36)] hover:bg-[rgba(255,255,255,0.11)] hover:text-on-scene"
+                  className="focus-ring press group inline-flex h-[clamp(44px,2.8vw,68px)] animate-mist-in items-center gap-[0.5em] rounded-lg border border-[rgba(255,255,255,0.16)] bg-[rgba(14,16,16,0.40)] px-[clamp(14px,1.08vw,28px)] text-[clamp(14.5px,0.96vw,24px)] font-bold tracking-[0.01em] text-on-scene/88 shadow-inner-light [backdrop-filter:blur(20px)_saturate(1.35)] [animation-delay:140ms] transition-[background-color,border-color,color,scale,translate] duration-(--dur-base) ease-out hover:-translate-y-0.5 hover:border-[rgba(255,255,255,0.36)] hover:bg-[rgba(255,255,255,0.11)] hover:text-on-scene"
                 >
                   <SocialIcon id={link.id} className="opacity-85 transition-opacity duration-(--dur-base) ease-out group-hover:opacity-100" />
                   <span>{link.label}</span>
@@ -136,56 +138,16 @@ export function HomePage({ data }: { data: VideosFile }) {
               </div>
               <VideoItem video={latest} fetchedAt={data.fetchedAt} variant="feature" eager sizes="(min-width: 1100px) 540px, 100vw" />
             </MistPanel>
-          ) : null}
+          ) : (
+            <HeroProducts products={featuredProducts} onViewAll={scrollToTools} />
+          )}
         </div>
 
-        {/* 首屏底部主推条：与上方平台按钮保持完全一致的毛玻璃模糊度与清透层次 */}
-        <div className="wrap relative z-1 mt-[clamp(24px,2.4vw,42px)]">
-          <div className="squircle-cta group/glass relative flex w-full max-w-[min(100%,72rem)] animate-mist-in flex-col gap-3.5 rounded-[22px] border border-[rgba(255,255,255,0.22)] bg-[rgba(255,255,255,0.08)] px-4 py-3.5 shadow-inner-light [backdrop-filter:blur(20px)_saturate(1.35)] [animation-delay:200ms] transition-[background-color,border-color] duration-(--dur-base) ease-out hover:border-[rgba(255,255,255,0.36)] hover:bg-[rgba(255,255,255,0.12)] sm:flex-row sm:items-center sm:justify-between sm:gap-5 sm:px-5 sm:py-4">
-            <div className="flex min-w-0 items-center gap-3.5 sm:gap-4">
-              <SayItIcon
-                size={48}
-                className="size-11 flex-none [filter:drop-shadow(0_6px_16px_rgba(31,92,224,0.34))] transition-transform duration-(--dur-base) ease-out group-hover/glass:scale-[1.04] sm:size-12"
-              />
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-                  <a
-                    href={sayIt.href}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="focus-ring rounded-xs text-[clamp(16px,1.08vw,20px)] font-bold tracking-[0.01em] text-on-scene after:absolute after:inset-0"
-                  >
-                    {sayIt.name}
-                  </a>
-                  <span className="text-[12.5px] font-medium text-on-scene/68">
-                    {sayIt.badge} · {sayIt.platforms}
-                  </span>
-                </div>
-                <p className="mt-0.5 mb-0 text-[clamp(13px,0.85vw,15px)] leading-[1.48] text-on-scene/80 sm:truncate">{sayIt.tagline}</p>
-              </div>
-            </div>
-
-            <div className="relative z-10 flex flex-none items-center justify-between gap-4 sm:justify-end sm:gap-5">
-              <a
-                href={sayIt.github}
-                target="_blank"
-                rel="noreferrer"
-                className="focus-ring inline-flex min-h-10 items-center rounded-sm px-1 text-[13.5px] font-medium text-on-scene/75 transition-colors duration-(--dur-quick) hover:text-on-scene"
-              >
-                GitHub
-              </a>
-              <a
-                href={sayIt.href}
-                target="_blank"
-                rel="noreferrer"
-                className="squircle-cta focus-ring press inline-flex h-10 items-center gap-1.5 rounded-[14px] border border-[rgba(255,255,255,0.38)] bg-[rgba(255,255,255,0.18)] px-4.5 text-[14px] font-bold tracking-[0.01em] text-on-scene shadow-inner-light transition-[background-color,border-color,scale] duration-(--dur-quick) hover:border-[rgba(255,255,255,0.58)] hover:bg-[rgba(255,255,255,0.28)]"
-              >
-                <span>立即体验</span>
-                <ArrowUpRight aria-hidden className="size-4" />
-              </a>
-            </div>
+        {feature ? (
+          <div className="wrap relative z-1 mt-[clamp(24px,2.4vw,42px)]">
+            <HeroProducts products={featuredProducts} onViewAll={scrollToTools} layout="row" />
           </div>
-        </div>
+        ) : null}
 
         {/* 正中淡淡的向下引导箭头 */}
         <button

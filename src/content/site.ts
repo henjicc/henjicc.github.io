@@ -17,26 +17,49 @@ export const showVideos: boolean = false;
 /** 关于页的频道数据（粉丝、获赞、播放）。 */
 export const showChannelStats: boolean = true;
 
+export type ProductPlatform = "windows" | "macos";
+
+export interface FeaturedProduct {
+  readonly id: string;
+  readonly name: string;
+  readonly platforms: readonly ProductPlatform[];
+  readonly tagline: string;
+  readonly summary: string;
+  readonly href: string;
+  readonly github?: string;
+  readonly keywords: readonly string[];
+}
+
+/** 首页首屏右侧展区同时展示的产品上限：最多 5 款，奇数（3/5）或超出 5 款时末格自动补「查看更多」块保持对称。 */
+export const HERO_PRODUCT_LIMIT = 5;
+
 export const sayIt = {
   id: "say-it",
   name: "说吧!",
-  badge: "开源免费",
-  platforms: "Windows / macOS",
+  platforms: ["windows", "macos"],
   tagline: "全能 AI 语音工具，离线听写润色、选区改写与实时双语字幕",
   summary: "离线听写润色、选区改写与实时双语字幕，开源免费的 AI 语音桌面工具。",
   href: "https://henjicc.com/t/sayit/",
   github: "https://github.com/henjicc/say-it",
   keywords: ["sb", "sayit", "say-it", "语音", "听写", "字幕"],
-} as const;
+} as const satisfies FeaturedProduct;
 
 export const henjiAiPs = {
   id: "henji-ai-ps",
   name: "痕迹 AI（PS 版）",
+  platforms: ["windows"],
+  tagline: "云端大模型与本地 ComfyUI 原生融入 Photoshop，自动对齐校色",
   summary: "Photoshop AI 生图与修图插件，支持多云端模型、本地 ComfyUI 与自动对齐校色。",
   href: "https://henjicc.com/t/henji-ai-ps/",
   github: "https://github.com/henjicc/henji-ai-ps",
   keywords: ["ps", "photoshop", "ai", "henji", "hj", "痕迹", "生图", "修图", "扩图", "comfyui"],
-} as const;
+} as const satisfies FeaturedProduct;
+
+/**
+ * 首页首屏展区与工具索引的自研产品清单：按优先顺序排列，首屏自动取前 HERO_PRODUCT_LIMIT 项，
+ * 后续新增独立产品只需在此追加对象即可自动纳入首屏展示或溢出引导。
+ */
+export const featuredProducts: readonly FeaturedProduct[] = [sayIt, henjiAiPs];
 
 export const site = {
   name: "痕继痕迹",

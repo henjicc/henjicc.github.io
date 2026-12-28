@@ -49,7 +49,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         />
       )}
       <main>{children}</main>
-      {handle.tool || handle.footer === false ? null : <Footer />}
+      {handle.tool || handle.footer === false ? null : <Footer showBeian={Boolean(handle.beian)} />}
       {/* 水合后才挂：轻提示只会在用户操作之后出现，那时它早就加载好了 */}
       {/* 每个浮层单独一个 Suspense：后加载的那个不会让已经挂好的轻提示被换掉 */}
       {hydrated ? (

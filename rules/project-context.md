@@ -53,7 +53,8 @@ template_version: 27
 - B 站 TOY：已有“转个格式”（`gszh`）；第 0 阶段的探针“痕迹工具箱测试”（`henji-toy-probe`，密码访问，id 58660860469248）已提交审核。发布用 B 站官方 Toy CLI（`toy create` / `toy update`）。工具箱和单个工具的 TOY 作者决定暂不发布，包用 `npm run toy -- <目标>` 打。`npm run toy` 只打包、检查、生成封面图标，`--preview` / `--publish` 只打印要执行的 CLI 命令，由作者确认后自己运行；每个 TOY 的 id 和路径记在 `toy/<目标>.json`，路径发布后不能改。第 0 阶段的探针包在 `.local/toy-probe/`（不进仓库）。
 - 品牌：Logo 是“C”形线框，路径在 `src/ui/logo-path.ts`（取自 `icons/favicon.svg`，也是网站图标）。品牌色是 Logo 渐变里的天蓝，rgb(0,160,234) → rgb(6,182,255)，设计系统里叫 `sky`。
 - 社交链接按「哔哩哔哩、抖音、小红书、YouTube」排序，均为作者公开的主页地址，属于网站内容；「说吧!」（`https://sayit.henjihenji.com/`）为作者同主体开源桌面语音工具，「痕迹 AI（PS 版）」（`https://henjihenji.com/t/henji-ai-ps/`）为作者同主体开源 Photoshop AI 插件。
-- 允许提交媒体的目录以 `.githooks/media-allowlist` 为准：`imgs/`（场景照片 `BG01.webp` / `BG01-lqip.webp` / `BG01.jpg`，`src/pages/scene.ts` 与 `src/design/global.css` 引用）、`icons/`（网站图标 `favicon.svg`、首页矢量字标 `wordmark.svg`、单色平台图标精灵 `social.svg`、「说吧!」官方应用图标 `sayit.svg`、「痕迹 AI（PS 版）」品牌标识 `henji-ai-ps.svg`）。
+- 允许提交媒体的目录以 `.githooks/media-allowlist` 为准：`imgs/`（场景照片 `BG01.webp` / `BG01-lqip.webp` / `BG01.jpg`，`src/pages/scene.ts` 与 `src/design/global.css` 引用）、`icons/`（网站图标 `favicon.svg`、首页矢量字标 `wordmark.svg`、单色平台图标精灵 `social.svg`、「说吧!」官方应用图标 `sayit.svg`、「痕迹 AI（PS 版）」品牌标识 `henji-ai-ps.svg`、公安联网备案官方图标 `mps-beian.png`）。
+- **备案号展示红线（用户明确规定，2026-12-28）**：ICP 备案号与公安联网备案号**仅允许挂载在主站首页（`/`，`handle.beian = true`）底部**；本仓库所有子路径（`/tools/`、`/about/`、`/t/*`、`/404`）以及同域其他子站/小工具/分享页一律不挂任何备案号。
 
 ## 已知陷阱
 

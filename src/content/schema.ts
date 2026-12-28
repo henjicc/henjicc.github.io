@@ -20,6 +20,12 @@ export const siteSchema = z.object({
       href: z.url({ protocol: /^https$/ }),
     })
     .optional(),
+  mps: z
+    .object({
+      label: z.string().min(1),
+      href: z.url({ protocol: /^https$/ }),
+    })
+    .optional(),
 });
 
 // 视频数据（src/content/videos.json，由 scripts/fetch-videos.ts 生成）。只存页面用到的字段：

@@ -61,7 +61,7 @@ export const meta = () =>
 export const links: Route.LinksFunction = () => [
   { rel: "preload", as: "image", href: sceneWebpUrl, type: "image/webp", fetchPriority: "high" },
 ];
-export const handle: ShellHandle = { header: "scene" };
+export const handle: ShellHandle = { header: "scene", beian: true };
 
 // 预渲染时运行：首页只用到最新一期和最近 6 期，其余视频不随首页发出去；不显示视频时一期也不发
 export function loader() {

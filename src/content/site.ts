@@ -49,4 +49,8 @@ export const site = {
     { id: "youtube", label: "YouTube", href: "https://www.youtube.com/@henji" },
   ],
   icp: { label: "苏ICP备2026104281号-2", href: "https://beian.miit.gov.cn/" },
+  mps: {
+    label: "苏公网安备32050602015010号",
+    href: "https://beian.mps.gov.cn/#/query/webSearch?code=32050602015010",
+  },
 } satisfies SiteContent;

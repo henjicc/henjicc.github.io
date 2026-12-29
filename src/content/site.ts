@@ -47,7 +47,7 @@ export const sayIt = {
 export const henjiAiPs = {
   id: "henji-ai-ps",
   name: "痕迹 AI（PS 版）",
-  platforms: ["windows"],
+  platforms: ["windows", "macos"],
   tagline: "云端大模型与本地 ComfyUI 原生融入 Photoshop，自动对齐校色",
   summary: "Photoshop AI 生图与修图插件，支持多云端模型、本地 ComfyUI 与自动对齐校色。",
   href: "https://henjicc.com/t/henji-ai-ps/",

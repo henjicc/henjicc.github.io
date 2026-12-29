@@ -15,7 +15,7 @@
 
 - **[说吧! (SayIt)](https://henjicc.com/t/sayit/)**：GPL-3.0 开源免费的全能桌面端 AI 语音工具（Windows 10/11 x64、macOS 15.5+ Apple Silicon），集离线/在线语音听写润色、晃鼠悬浮球、选区改写、看屏智能助手、实时双语字幕与音视频字幕校对于一体。
   - GitHub 仓库：https://github.com/henjicc/say-it
-- **[痕迹 AI（Photoshop 版）& ComfyUI-Henjicc](https://henjicc.com/t/henji-ai-ps/)**：开源免费的 Adobe Photoshop 2026+ UXP AI 生图与修图插件（GPL-3.0）及 ComfyUI V3 节点套件（MIT），支持多云端模型自带 Key 零抽成、流式提示词润色、本地 ComfyUI 双向桥接、扩图/消除/超分/拆层工具箱与桌面安装管家。
+- **[痕迹 AI（Photoshop 版）& ComfyUI-Henjicc](https://henjicc.com/t/henji-ai-ps/)**：开源免费的 Adobe Photoshop 2021+ 原生 GPU 悬浮窗 AI 生图与修图插件（GPL-3.0，支持 Windows x64 与 macOS Apple Silicon）及 ComfyUI V3 节点套件（MIT），支持多云端模型自带 Key 零抽成、流式提示词润色、本地 ComfyUI 双向桥接、扩图/消除/超分/拆层工具箱与桌面安装管家。
   - GitHub 仓库：https://github.com/henjicc/henji-ai-ps ｜ https://github.com/henjicc/ComfyUI-Henjicc
 
 ## 在线浏览器小工具（免费、即开即用、无需登录）

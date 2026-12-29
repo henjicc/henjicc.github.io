@@ -52,8 +52,8 @@
   - ComfyUI V3 节点套件：https://github.com/henjicc/ComfyUI-Henjicc （MIT 开源免费）
   - Comfy Registry：https://registry.comfy.org/zh/publishers/henjicc/nodes/comfyui-henjicc
 - **宿主与系统要求**：
-  - Adobe Photoshop 2026（>= 27.0.0，UXP Manifest v5 / WebView 本地渲染）
-  - Windows 10 / 11（x64 / ARM64 通用离线安装包，自动识别架构）与 macOS Apple Silicon（`.dmg` 桌面安装与模型管家），亦提供 `.ccx` / `.zip` 手动包。
+  - Adobe Photoshop 2021（>= 22.0，纯原生 GPU 悬浮窗 + 原生 C++ 桥接插件，零 WebView2 依赖、免 UXP 与 Creative Cloud 登录）
+  - Windows 10 / 11（64 位 x64 离线安装包）与 macOS 13+（Apple Silicon `.dmg` 桌面安装与模型管家）。
 - **核心功能**：
   1. **统一创作面板（Create）**：文生图、多图参考与选区局部精修合一，支持 `@` 引用选区/参考图/画板/图层、全图红框参考、原分辨率内存烘焙四层自动对齐与三阶校色、透明通道与图层栈/SVG 矢量置入。
   2. **专业修图工具箱（Tools）**：AI 扩图（支持裁剪框外拉与高清分条）、AI 消除画笔、智能超分放大、一键图层拆分。

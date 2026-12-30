@@ -16,6 +16,7 @@
 
 @theme inline {
   --spacing: var(--space-1);
+  --radius-card: var(--radius-card);
 
   --color-ground: var(--ground);
   --color-surface: var(--surface);
@@ -113,6 +114,9 @@
   --shadow-float: var(--shadow-float);
   --shadow-glow: var(--shadow-glow);
   --shadow-inner-light: var(--inner-light);
+
+  --default-transition-duration: var(--dur-base);
+  --default-transition-timing-function: var(--ease-out);
 
   /* 仅用 backwards：延迟期保持隐藏，入场结束立即释放合成层，防止永久形成 Backdrop Root 截断子元素 backdrop-filter */
   --animate-mist-in: mist-in var(--dur-scene) var(--ease-out) backwards;
@@ -231,25 +235,51 @@
   }
 }
 
-/* 按压反馈：缩到 0.97，dur-instant；颜色类变化 dur-quick */
+/* 底层统一交互动效基类：覆盖 Tailwind v4 独立变换属性（translate/scale/rotate）与材质状态，杜绝悬停或状态切换的瞬间跳变 */
+@utility motion-surface {
+  transition:
+    translate var(--dur-base) var(--ease-out),
+    scale var(--dur-base) var(--ease-out),
+    rotate var(--dur-base) var(--ease-out),
+    transform var(--dur-base) var(--ease-out),
+    background-color var(--dur-base) var(--ease-out),
+    border-color var(--dur-base) var(--ease-out),
+    color var(--dur-base) var(--ease-out),
+    box-shadow var(--dur-base) var(--ease-out),
+    opacity var(--dur-base) var(--ease-out),
+    filter var(--dur-base) var(--ease-out);
+}
+
+/* 按压与悬停反馈：底层自带完整过渡（含 translate/scale/rotate），业务组件无需再叠加 transition-[...] 以免覆盖按压缩放 */
 @utility press {
   transition:
+    translate var(--dur-base) var(--ease-out),
+    scale var(--dur-base) var(--ease-out),
+    rotate var(--dur-base) var(--ease-out),
+    transform var(--dur-base) var(--ease-out),
     background-color var(--dur-quick) var(--ease-out),
     border-color var(--dur-quick) var(--ease-out),
     color var(--dur-quick) var(--ease-out),
-    box-shadow var(--dur-quick) var(--ease-out),
-    filter var(--dur-quick) var(--ease-out),
-    scale var(--dur-instant) var(--ease-out);
+    box-shadow var(--dur-base) var(--ease-out),
+    opacity var(--dur-quick) var(--ease-out),
+    filter var(--dur-quick) var(--ease-out);
   &:active:not(:disabled) {
     scale: 0.97;
+    transition-duration: var(--dur-instant);
   }
+}
+
+/* 统一连续曲率圆角基类（矩形按钮、卡片、托盘、弹窗统一启用；圆形/胶囊不加此类以保持纯圆） */
+@utility squircle {
+  corner-shape: var(--corner-squircle);
 }
 
 /* 雾层：只放在场景照片上 */
 @utility mist-panel {
   background: var(--mist);
   border: 1px solid var(--mist-line);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-card);
+  corner-shape: var(--corner-squircle);
   box-shadow: var(--inner-light);
   color: var(--on-scene);
   backdrop-filter: blur(var(--blur-mist));
@@ -296,7 +326,8 @@
   --rim: 0;
   position: relative;
   overflow: hidden;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-card);
+  corner-shape: var(--corner-squircle);
   border: 1px solid rgba(255, 255, 255, 0.085);
   background: rgba(17, 17, 18, 0.94);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
@@ -433,9 +464,9 @@
   background-repeat: no-repeat;
 }
 
-/* 苹果连续曲率圆角渐进增强（支持 corner-shape 的浏览器原生平滑，其余回退标准圆角） */
+/* 兼容保留，统一指向全局连续曲率令牌 */
 .squircle-cta {
-  corner-shape: superellipse(1.55);
+  corner-shape: var(--corner-squircle);
 }
 
 .vf .vf::before {
@@ -487,13 +518,45 @@
 @keyframes pop-in {
   from {
     opacity: 0;
-    transform: scale(0.97);
+    transform: translate3d(0, 14px, 0) scale(0.94);
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0);
+  }
+}
+@keyframes pop-out {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.96);
+    filter: blur(3px);
   }
 }
 @keyframes sheet-in {
   from {
     opacity: 0;
-    transform: translateY(24px);
+    transform: translate3d(0, 32px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+@keyframes sheet-out {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, 28px, 0);
   }
 }
 @keyframes cue-stem {

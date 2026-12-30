@@ -74,6 +74,33 @@ test.describe("不显示视频时", () => {
     const heroProducts = page.getByRole("complementary", { name: "自研产品" });
     await expect(heroProducts.locator('a[href="https://henjicc.com/t/sayit/"]')).toBeVisible();
     await expect(heroProducts.locator('a[href="https://henjicc.com/t/henji-ai-ps/"]')).toBeVisible();
+    const isWide = (page.viewportSize()?.width ?? 1280) >= 1200;
+    if (isWide) {
+      const community = page.getByRole("complementary", { name: "QQ 交流群" });
+      const sayItGroup = community.getByRole("link", { name: /说吧! 交流群/ });
+      const henjiGroup = community.getByRole("link", { name: /痕迹 AI 交流群/ });
+      await expect(sayItGroup).toBeVisible();
+      await expect(henjiGroup).toBeVisible();
+      await expect(sayItGroup).toHaveAttribute("href", "https://qm.qq.com/q/NtUy2RvRyq");
+      await expect(henjiGroup).toHaveAttribute("href", "https://qm.qq.com/q/KZgLVmDI4g");
+      await expect(sayItGroup).toContainText("1137972128");
+      await expect(henjiGroup).toContainText("924929840");
+      await expect(community.getByAltText("说吧! 交流群 QQ 二维码")).toBeVisible();
+      await expect(community.getByAltText("痕迹 AI 交流群 QQ 二维码")).toBeVisible();
+    } else {
+      const trigger = page.getByRole("button", { name: /交流群/ });
+      await expect(trigger).toBeVisible();
+      await trigger.click();
+      const dialog = page.getByRole("dialog");
+      await expect(dialog).toBeVisible();
+      await expect(dialog.getByRole("heading", { name: "加入 QQ 交流群" })).toBeVisible();
+      await expect(dialog.getByRole("link", { name: "说吧! 交流群" })).toHaveAttribute("href", "https://qm.qq.com/q/NtUy2RvRyq");
+      await expect(dialog).toContainText("1137972128");
+      await expect(dialog).toContainText("924929840");
+      await expect(dialog.getByAltText("痕迹 AI 交流群 QQ 二维码")).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeHidden();
+    }
     await expect(page.getByRole("button", { name: "向下查看小工具" })).toBeVisible();
     await expect(page.getByRole("heading", { level: 2, name: "趁手的小工具" })).toBeVisible();
     await expect(page.locator("#tools a[data-glass-card]").first()).toContainText("说吧!");

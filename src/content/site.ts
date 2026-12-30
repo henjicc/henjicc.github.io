@@ -61,6 +61,45 @@ export const henjiAiPs = {
  */
 export const featuredProducts: readonly FeaturedProduct[] = [sayIt, henjiAiPs];
 
+export interface CommunityGroup {
+  readonly id: string;
+  readonly name: string;
+  readonly productId?: string;
+  readonly platform: "qq";
+  /** 点击卡片直接跳转的 QQ 加群链接（如 https://qm.qq.com/q/...）。 */
+  readonly href: string;
+  /** QQ 群号；展示在卡片与弹窗中，弹窗内支持一键复制。 */
+  readonly groupNumber: string;
+  /** 自定义群二维码路径（可选）；未填时使用内置同风格矢量二维码。 */
+  readonly qrSrc?: string;
+}
+
+/** 首页首屏右上角直接铺开二维码卡片的数量上限；超出后自动收拢为单个「加入交流群」入口按钮。 */
+export const HERO_GROUP_DIRECT_LIMIT = 2;
+
+/**
+ * 首页交流群清单：1~2 个群时在桌面端首屏右上角直接展示可扫码、可点击直跳的轻量二维码卡片，
+ * 后续新增至 3 个及以上时自动切换为精简「加入交流群」按钮并由弹层集中展示。
+ */
+export const communityGroups: readonly CommunityGroup[] = [
+  {
+    id: "say-it-qq",
+    name: "说吧! 交流群",
+    productId: sayIt.id,
+    platform: "qq",
+    href: "https://qm.qq.com/q/NtUy2RvRyq",
+    groupNumber: "1137972128",
+  },
+  {
+    id: "henji-ai-ps-qq",
+    name: "痕迹 AI 交流群",
+    productId: henjiAiPs.id,
+    platform: "qq",
+    href: "https://qm.qq.com/q/KZgLVmDI4g",
+    groupNumber: "924929840",
+  },
+];
+
 export const site = {
   name: "痕继痕迹",
   tagline: "AI 科技区 UP 主。做视频，也写点趁手的小工具。",

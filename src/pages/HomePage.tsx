@@ -2,7 +2,7 @@ import { ArrowRight, ArrowUpRight, ChevronDown } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import type { VideosFile } from "~/content/schema";
-import { featuredProducts, showVideos, site } from "~/content/site";
+import { communityGroups, featuredProducts, showVideos, site } from "~/content/site";
 import { formatDate } from "~/content/videos";
 import { ExternalLink } from "~/shell/links";
 import { prefersReducedMotion } from "~/shell/media";
@@ -10,6 +10,7 @@ import { cn } from "~/ui/lib/utils";
 import { MistPanel } from "~/ui/mist-panel";
 import { SocialIcon } from "~/ui/social-icon";
 import { Wordmark } from "~/ui/wordmark";
+import { HeroCommunity } from "./HeroCommunity";
 import { HeroProducts } from "./HeroProducts";
 import { sceneUrl, sceneWebpUrl } from "./scene";
 import { ToolGrid } from "./ToolGrid";
@@ -84,14 +85,16 @@ export function HomePage({ data }: { data: VideosFile }) {
 
   return (
     <>
-      {/* 第一幕：100% 全屏封面，16:9 双栏底边平齐排版：左侧字标与社交入口，右侧自研产品极简大块展区 */}
-      <section className="relative isolate flex min-h-svh flex-col justify-end overflow-hidden pt-24 pb-24 text-on-scene md:pb-[clamp(132px,16.5vh,228px)]">
+      {/* 第一幕：100% 全屏封面，四隅平衡构图：左上主导航、右上 QQ 交流群、左下字标与社交、右下自研产品展区 */}
+      <section className="relative isolate flex min-h-svh flex-col justify-between gap-12 overflow-hidden pt-3 pb-24 text-on-scene md:pt-4 md:pb-[clamp(132px,16.5vh,228px)] min-[120rem]:pt-[22px]">
         <HeroBackdrop />
         {/* 纯黑中性渐变遮罩，无绿偏，底部无缝溶入 #090909 */}
         <div
           aria-hidden
           className="pointer-events-none absolute inset-0 -z-1 bg-[linear-gradient(180deg,rgba(9,9,9,0.14)_0%,rgba(9,9,9,0.22)_50%,rgba(9,9,9,0.38)_78%,rgba(9,9,9,0.86)_94%,var(--scene-veil-end)_100%)]"
         />
+
+        <HeroCommunity groups={communityGroups} />
 
         <div
           className={cn(
@@ -104,7 +107,7 @@ export function HomePage({ data }: { data: VideosFile }) {
           <div className="min-w-0">
             <h1 className="m-0 animate-mist-in text-on-scene">
               <span className="sr-only">{site.name}</span>
-              <Wordmark className="h-[clamp(50px,5.1vw,168px)] w-auto [filter:drop-shadow(0_8px_32px_rgba(0,0,0,0.52))]" />
+              <Wordmark className="h-[clamp(50px,5.1vw,168px)] w-auto" />
             </h1>
             <p className="mt-[clamp(16px,1.35vw,34px)] mb-0 max-w-[34em] animate-mist-in text-[clamp(19px,1.5vw,42px)] leading-[1.5] font-bold tracking-[0.015em] text-on-scene/95 [animation-delay:70ms]">
               {site.tagline}
@@ -113,11 +116,12 @@ export function HomePage({ data }: { data: VideosFile }) {
               aria-label="社交平台"
               className="mt-[clamp(22px,1.9vw,46px)] flex flex-wrap items-center gap-[clamp(8px,0.7vw,18px)]"
             >
-              {site.social.map((link) => (
+              {site.social.map((link, idx) => (
                 <ExternalLink
                   key={link.id}
                   link={link}
-                  className="focus-ring press group inline-flex h-[clamp(44px,2.8vw,68px)] animate-mist-in items-center gap-[0.5em] rounded-lg border border-[rgba(255,255,255,0.16)] bg-[rgba(14,16,16,0.40)] px-[clamp(14px,1.08vw,28px)] text-[clamp(14.5px,0.96vw,24px)] font-bold tracking-[0.01em] text-on-scene/88 shadow-inner-light [backdrop-filter:blur(20px)_saturate(1.35)] [animation-delay:140ms] transition-[background-color,border-color,color,scale,translate] duration-(--dur-base) ease-out hover:-translate-y-0.5 hover:border-[rgba(255,255,255,0.36)] hover:bg-[rgba(255,255,255,0.11)] hover:text-on-scene"
+                  style={{ animationDelay: `${140 + idx * 45}ms` }}
+                  className="squircle focus-ring press group inline-flex h-[clamp(44px,2.8vw,68px)] animate-mist-in items-center gap-[0.5em] rounded-md border border-[rgba(255,255,255,0.16)] bg-[rgba(14,16,16,0.40)] px-[clamp(14px,1.08vw,28px)] text-[clamp(14.5px,0.96vw,24px)] font-bold tracking-[0.01em] text-on-scene/88 shadow-inner-light [backdrop-filter:blur(20px)_saturate(1.35)] hover:-translate-y-0.5 hover:border-[rgba(255,255,255,0.36)] hover:bg-[rgba(255,255,255,0.11)] hover:text-on-scene"
                 >
                   <SocialIcon id={link.id} className="opacity-85 transition-opacity duration-(--dur-base) ease-out group-hover:opacity-100" />
                   <span>{link.label}</span>
@@ -155,7 +159,7 @@ export function HomePage({ data }: { data: VideosFile }) {
           onClick={scrollToTools}
           aria-label="向下查看小工具"
           className={cn(
-            "focus-ring group absolute bottom-3 left-1/2 z-10 flex min-h-11 min-w-11 -translate-x-1/2 cursor-pointer flex-col items-center justify-center rounded-full text-on-scene/70 [filter:drop-shadow(0_2px_10px_rgba(0,0,0,0.55))] transition-[opacity,color,translate] duration-(--dur-gentle) ease-out hover:text-on-scene md:bottom-5",
+            "focus-ring group absolute bottom-3 left-1/2 z-10 flex min-h-11 min-w-11 -translate-x-1/2 cursor-pointer flex-col items-center justify-center rounded-full text-on-scene/70 transition-[opacity,color,translate] duration-(--dur-gentle) ease-out hover:text-on-scene md:bottom-5",
             cueHidden && "pointer-events-none translate-y-2.5 opacity-0",
           )}
         >

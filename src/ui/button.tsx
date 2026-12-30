@@ -5,7 +5,7 @@ import { cn } from "~/ui/lib/utils";
 
 // 纯黑白灰克制按钮体系：一个视图只有一枚纯白实心 primary，其余次级操作常态无重框/无底色，悬停才柔和浮现。
 const buttonVariants = cva(
-  "press focus-ring inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap border border-transparent font-bold leading-none select-none disabled:cursor-not-allowed disabled:text-ink-faint [&_svg]:pointer-events-none",
+  "squircle press focus-ring inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap border border-transparent font-bold leading-none select-none disabled:cursor-not-allowed disabled:text-ink-faint [&_svg]:pointer-events-none",
   {
     variants: {
       variant: {

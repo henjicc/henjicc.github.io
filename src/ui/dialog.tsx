@@ -10,13 +10,13 @@ const DialogTrigger = DialogPrimitive.Trigger;
 const DialogClose = DialogPrimitive.Close;
 const DialogPortal = DialogPrimitive.Portal;
 
-// 遮罩淡入 dur-quick；面板从 0.97 放大到 1、模糊 4px→0，dur-base。
+// 遮罩带柔和背景虚化淡入淡出；面板从下轻浮并从 0.94 舒展到 1、模糊 4px→0，进退场均平滑连续。
 function DialogOverlay({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Overlay>) {
   return (
     <DialogPrimitive.Overlay
       data-slot="dialog-overlay"
       className={cn(
-        "fixed inset-0 z-50 bg-[rgb(5_8_7/0.55)] data-[state=closed]:animate-[fade-out_var(--dur-quick)_var(--ease-in)_both] data-[state=open]:animate-[fade-in_var(--dur-quick)_var(--ease-out)_both]",
+        "fixed inset-0 z-50 bg-[rgb(5_8_7/0.56)] backdrop-blur-[6px] data-[state=closed]:animate-[fade-out_200ms_var(--ease-in)_both] data-[state=open]:animate-[fade-in_240ms_var(--ease-out)_both]",
         className,
       )}
       {...props}
@@ -65,8 +65,8 @@ function DialogContent({
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(
-          "fixed top-[10vh] left-1/2 z-50 grid max-h-[calc(90dvh-16px)]! w-[min(440px,calc(100%-32px))] -translate-x-1/2 gap-4 overflow-auto overscroll-contain rounded-lg bg-surface p-6 text-ink shadow-float outline-none data-[state=closed]:animate-[fade-out_var(--dur-quick)_var(--ease-in)_both] data-[state=open]:animate-[pop-in_var(--dur-base)_var(--ease-out)_both]",
-          "max-md:top-auto max-md:bottom-0 max-md:left-0 max-md:max-h-[90dvh]! max-md:w-full! max-md:translate-x-0 max-md:rounded-b-none max-md:rounded-t-xl max-md:pb-[calc(var(--space-6)+env(safe-area-inset-bottom))] max-md:data-[state=open]:animate-[sheet-in_var(--dur-gentle)_var(--ease-out)_both]",
+          "squircle fixed top-[10vh] left-1/2 z-50 grid max-h-[calc(90dvh-16px)]! w-[min(440px,calc(100%-32px))] -translate-x-1/2 gap-4 overflow-auto overscroll-contain rounded-card bg-surface p-6 text-ink shadow-float outline-none data-[state=closed]:animate-[pop-out_200ms_var(--ease-in)_both] data-[state=open]:animate-[pop-in_340ms_var(--ease-out)_both]",
+          "max-md:top-auto max-md:bottom-0 max-md:left-0 max-md:max-h-[90dvh]! max-md:w-full! max-md:translate-x-0 max-md:rounded-b-none max-md:rounded-t-xl max-md:pb-[calc(var(--space-6)+env(safe-area-inset-bottom))] max-md:data-[state=closed]:animate-[sheet-out_220ms_var(--ease-in)_both] max-md:data-[state=open]:animate-[sheet-in_380ms_var(--ease-out)_both]",
           className,
         )}
         {...focus}

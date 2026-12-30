@@ -1,39 +1,14 @@
 import { ArrowDown, ArrowUpRight, LayoutGrid } from "lucide-react";
 import type { FeaturedProduct, ProductPlatform } from "~/content/site";
 import { HERO_PRODUCT_LIMIT } from "~/content/site";
-import { HenjiAiPsTileIcon } from "~/ui/henji-ai-ps-icon";
 import { cn } from "~/ui/lib/utils";
-import { SayItIcon } from "~/ui/sayit-icon";
+import { ProductAppIcon } from "~/ui/product-app-icon";
 import { SocialIcon } from "~/ui/social-icon";
 
 const PLATFORM_LABEL: Record<ProductPlatform, string> = {
   windows: "Windows",
   macos: "macOS",
 };
-
-/**
- * 原版官方产品图标：直接渲染各产品自有矢量应用徽标（不做二次渐变、发光或额外包框），
- * 未来新增尚未定制图标的产品时平滑回退到深色首字徽标。
- */
-function ProductAppIcon({ id, name, className }: { id: string; name: string; className?: string }) {
-  if (id === "say-it") {
-    return <SayItIcon size={48} className={cn("flex-none", className)} />;
-  }
-  if (id === "henji-ai-ps") {
-    return <HenjiAiPsTileIcon size={48} className={cn("flex-none", className)} />;
-  }
-  return (
-    <span
-      aria-hidden
-      className={cn(
-        "grid flex-none place-items-center rounded-[10px] border border-mist-line bg-[#111827] text-[16px] font-bold text-on-scene",
-        className,
-      )}
-    >
-      {name.slice(0, 1)}
-    </span>
-  );
-}
 
 /**
  * 产品元信息单色图标行（开源免费 → GitHub 图标；支持平台 → Windows / Apple 图标）：
@@ -62,7 +37,7 @@ function ProductMetaIcons({
           rel="noreferrer"
           aria-label={`${name} 开源仓库（GitHub）`}
           title="开源免费 · GitHub"
-          className="focus-ring relative z-10 -ml-[3px] inline-flex size-5 items-center justify-center rounded-xs text-on-scene/64 transition-colors duration-(--dur-quick) hover:text-on-scene"
+          className="focus-ring motion-surface relative z-10 -ml-[3px] inline-flex size-5 items-center justify-center rounded-xs text-on-scene/64 hover:scale-110 hover:text-on-scene"
         >
           <SocialIcon id="github" className="size-[15px]" />
         </a>
@@ -113,18 +88,18 @@ export function HeroProducts({
   return (
     <aside aria-label="自研产品" className={cn("flex w-full min-w-0 flex-col gap-3", className)}>
       <div className="flex animate-mist-in items-center justify-between px-1 [animation-delay:170ms]">
-        <span className="text-[clamp(12px,0.78vw,14px)] font-semibold tracking-[0.08em] text-on-scene/64 [text-shadow:0_1px_10px_rgba(0,0,0,0.5)]">
+        <span className="text-[clamp(12px,0.78vw,14px)] font-semibold tracking-[0.08em] text-on-scene/64">
           自研产品
         </span>
         <button
           type="button"
           onClick={onViewAll}
-          className="focus-ring group/all inline-flex cursor-pointer items-center gap-1 rounded-xs py-0.5 text-[clamp(12px,0.78vw,14px)] font-medium text-on-scene/70 [text-shadow:0_1px_10px_rgba(0,0,0,0.5)] transition-colors duration-(--dur-quick) hover:text-on-scene"
+          className="focus-ring motion-surface group/all inline-flex cursor-pointer items-center gap-1 rounded-xs py-0.5 text-[clamp(12px,0.78vw,14px)] font-medium text-on-scene/70 hover:text-on-scene"
         >
           <span>{products.length > 2 ? `全部 ${products.length} 款` : "全部工具"}</span>
           <ArrowDown
             aria-hidden
-            className="size-3.5 transition-transform duration-(--dur-quick) ease-out group-hover/all:translate-y-0.5"
+            className="motion-surface size-3.5 group-hover/all:translate-y-0.5"
           />
         </button>
       </div>
@@ -145,7 +120,7 @@ export function HeroProducts({
             key={product.id}
             style={{ animationDelay: `${190 + idx * 70}ms` }}
             className={cn(
-              "squircle-cta group/card relative flex animate-mist-in flex-col justify-between rounded-[20px] border border-[rgba(255,255,255,0.16)] bg-[rgba(14,16,17,0.48)] shadow-[0_18px_44px_rgba(0,0,0,0.34),inset_0_1px_0_rgba(255,255,255,0.10)] [backdrop-filter:blur(22px)_saturate(1.35)] transition-[transform,background-color,border-color,box-shadow] duration-(--dur-base) ease-out hover:-translate-y-0.5 hover:border-[rgba(255,255,255,0.34)] hover:bg-[rgba(22,25,27,0.62)] hover:shadow-[0_24px_56px_rgba(0,0,0,0.48),inset_0_1px_0_rgba(255,255,255,0.16)]",
+              "squircle motion-surface group/card relative flex animate-mist-in flex-col justify-between rounded-card border border-[rgba(255,255,255,0.16)] bg-[rgba(14,16,17,0.48)] shadow-[0_18px_44px_rgba(0,0,0,0.34),inset_0_1px_0_rgba(255,255,255,0.10)] [backdrop-filter:blur(22px)_saturate(1.35)] hover:-translate-y-0.5 hover:border-[rgba(255,255,255,0.34)] hover:bg-[rgba(22,25,27,0.62)] hover:shadow-[0_24px_56px_rgba(0,0,0,0.48),inset_0_1px_0_rgba(255,255,255,0.16)]",
               dense ? "p-3.5 xl:p-4" : "p-4.5 sm:p-5 xl:p-5.5 min-[120rem]:p-6",
             )}
           >
@@ -176,9 +151,9 @@ export function HeroProducts({
 
               <span
                 aria-hidden
-                className="inline-flex size-7 flex-none self-start items-center justify-center rounded-lg text-on-scene/50 transition-colors duration-(--dur-base) ease-out group-hover/card:text-on-scene"
+                className="motion-surface inline-flex size-7 flex-none self-start items-center justify-center rounded-lg text-on-scene/50 group-hover/card:text-on-scene"
               >
-                <ArrowUpRight className="size-4 transition-transform duration-(--dur-base) ease-out group-hover/card:translate-x-0.5 group-hover/card:-translate-y-0.5" />
+                <ArrowUpRight className="motion-surface size-4 group-hover/card:translate-x-0.5 group-hover/card:-translate-y-0.5" />
               </span>
             </div>
 
@@ -201,7 +176,7 @@ export function HeroProducts({
             onClick={onViewAll}
             style={{ animationDelay: `${190 + visible.length * 70}ms` }}
             className={cn(
-              "squircle-cta focus-ring group/more flex animate-mist-in cursor-pointer flex-col justify-between rounded-[20px] border border-dashed border-[rgba(255,255,255,0.22)] bg-[rgba(14,16,17,0.30)] text-left [backdrop-filter:blur(18px)_saturate(1.25)] transition-[transform,background-color,border-color] duration-(--dur-base) ease-out hover:-translate-y-0.5 hover:border-[rgba(255,255,255,0.42)] hover:bg-mist-strong",
+              "squircle focus-ring press group/more flex animate-mist-in cursor-pointer flex-col justify-between rounded-card border border-dashed border-[rgba(255,255,255,0.22)] bg-[rgba(14,16,17,0.30)] text-left [backdrop-filter:blur(18px)_saturate(1.25)] hover:-translate-y-0.5 hover:border-[rgba(255,255,255,0.42)] hover:bg-mist-strong",
               dense ? "p-3.5 xl:p-4" : "p-4.5 sm:p-5 xl:p-5.5 min-[120rem]:p-6",
             )}
           >
@@ -209,14 +184,14 @@ export function HeroProducts({
               <span
                 aria-hidden
                 className={cn(
-                  "inline-flex items-center justify-center rounded-[11px] bg-mist-strong text-on-scene/80",
+                  "squircle inline-flex items-center justify-center rounded-md bg-mist-strong text-on-scene/80",
                   iconClass,
                 )}
               >
                 <LayoutGrid className="size-5" />
               </span>
               <span aria-hidden className="inline-flex size-7 items-center justify-center rounded-lg text-on-scene/62">
-                <ArrowDown className="size-4 transition-transform duration-(--dur-base) ease-out group-hover/more:translate-y-0.5 group-hover/more:text-on-scene" />
+                <ArrowDown className="motion-surface size-4 group-hover/more:translate-y-0.5 group-hover/more:text-on-scene" />
               </span>
             </div>
 

@@ -41,8 +41,9 @@ export function SiteHeader({ mode, tool, className }: { mode: HeaderMode; tool?:
     </span>
   );
   return (
-    // 工具全屏时整页（html）进入全屏，轻提示和弹窗才能显示出来；顶栏在全屏里收起
-    <header className={cn("sticky top-0 z-30 [:root:fullscreen_&]:hidden", className)}>
+    // 工具全屏时整页（html）进入全屏，轻提示和弹窗才能显示出来；顶栏在全屏里收起。
+    // 首屏透明悬浮（scene）时仅导航本体接管指针事件，避免遮挡右上角与导航平齐的首屏交互区。
+    <header className={cn("sticky top-0 z-30 [:root:fullscreen_&]:hidden", scene && "pointer-events-none", className)}>
       <div
         className={cn(
           "flex h-17 items-center gap-4 border-b pr-[max(var(--space-4),env(safe-area-inset-right))] pl-[max(var(--space-4),env(safe-area-inset-left))] transition-[background-color,border-color,color] duration-(--dur-base) ease-out min-[120rem]:h-20",
@@ -51,7 +52,7 @@ export function SiteHeader({ mode, tool, className }: { mode: HeaderMode; tool?:
         )}
       >
         {!tool && nav.length ? (
-          <nav aria-label="主导航" className="-ml-2.5 flex items-center gap-1.5 sm:gap-2.5">
+          <nav aria-label="主导航" className="pointer-events-auto -ml-2.5 flex items-center gap-1.5 sm:gap-2.5">
             {nav.map((p) => (
               <NavLink
                 key={p.path}
@@ -60,16 +61,15 @@ export function SiteHeader({ mode, tool, className }: { mode: HeaderMode; tool?:
                 prefetch="render"
                 className={({ isActive }) =>
                   cn(
-                    "focus-ring relative inline-flex min-h-11 min-w-11 items-center justify-center rounded-sm px-2.5 text-[clamp(14px,0.88vw,18px)] font-medium tracking-[0.02em] whitespace-nowrap transition-[opacity,color] duration-(--dur-quick) ease-out md:min-h-9 md:min-w-0 md:px-3",
-                    scene && "[text-shadow:0_1px_12px_rgba(0,0,0,0.48)]",
+                    "squircle focus-ring motion-surface relative inline-flex min-h-11 min-w-11 items-center justify-center rounded-sm px-2.5 text-[clamp(14px,0.88vw,18px)] font-medium tracking-[0.02em] whitespace-nowrap md:min-h-9 md:min-w-0 md:px-3",
                     isActive
                       ? cn(
                           "font-semibold after:absolute after:bottom-2 after:left-1/2 after:h-[1.5px] after:w-4 after:-translate-x-1/2 after:rounded-full after:bg-current md:after:bottom-1",
                           scene ? "text-on-scene" : "text-ink",
                         )
                       : scene
-                        ? "text-on-scene/70 hover:text-on-scene"
-                        : "text-ink-muted hover:text-ink",
+                        ? "text-on-scene/70 hover:bg-[rgba(255,255,255,0.10)] hover:text-on-scene"
+                        : "text-ink-muted hover:bg-mist hover:text-ink",
                   )
                 }
               >

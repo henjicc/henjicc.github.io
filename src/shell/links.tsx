@@ -1,4 +1,4 @@
-import type { MouseEvent, ReactNode } from "react";
+import type { CSSProperties, MouseEvent, ReactNode } from "react";
 import type { SiteLink } from "~/content/schema";
 import { platform } from "~/platform";
 import { isToy } from "./env";
@@ -20,9 +20,19 @@ export function externalLinkProps(link: Pick<SiteLink, "href" | "bili">) {
   } as const;
 }
 
-export function ExternalLink({ link, className, children }: { link: SiteLink; className?: string; children?: ReactNode }) {
+export function ExternalLink({
+  link,
+  className,
+  style,
+  children,
+}: {
+  link: SiteLink;
+  className?: string;
+  style?: CSSProperties;
+  children?: ReactNode;
+}) {
   return (
-    <a className={className} {...externalLinkProps(link)}>
+    <a className={className} style={style} {...externalLinkProps(link)}>
       {children ?? link.label}
     </a>
   );
